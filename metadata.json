@@ -1,0 +1,6 @@
+{
+  "name": "Mola — Araç Multimedya Merkezi",
+  "description": "Android ve araç ekranları için Canlı TV, YouTube, Online Radyo, 5-Bant Ekolayzer ve Hızlı Uygulamalar sunan park modu multimedya merkezi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
