@@ -1,0 +1,162 @@
+name: Build ENDCAR Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install web dependencies & build dist
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Install Capacitor & create Android project
+        run: |
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --legacy-peer-deps
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply ENDCAR logo to all Android launcher & splash icons
+        run: |
+          command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          LOGO="public/assets/aistudio/1797375044048_6e6c06a7.jpg"
+          RES="android/app/src/main/res"
+
+          declare -A SIZES=(
+            ["mipmap-mdpi"]=48
+            ["mipmap-hdpi"]=72
+            ["mipmap-xhdpi"]=96
+            ["mipmap-xxhdpi"]=144
+            ["mipmap-xxxhdpi"]=192
+          )
+
+          declare -A FG_SIZES=(
+            ["mipmap-mdpi"]=108
+            ["mipmap-hdpi"]=162
+            ["mipmap-xhdpi"]=216
+            ["mipmap-xxhdpi"]=324
+            ["mipmap-xxxhdpi"]=432
+          )
+
+          for dir in "${!SIZES[@]}"; do
+            sz=${SIZES[$dir]}
+            fg=${FG_SIZES[$dir]}
+            inner=$(( fg * 72 / 100 ))
+            mkdir -p "$RES/$dir"
+            convert "$LOGO" -resize "${sz}x${sz}!" "$RES/$dir/ic_launcher.png"
+            convert "$LOGO" -resize "${sz}x${sz}!" "$RES/$dir/ic_launcher_round.png"
+            convert "$LOGO" -resize "${inner}x${inner}!" -background "#FFFFFF" -gravity center -extent "${fg}x${fg}" "$RES/$dir/ic_launcher_foreground.png"
+          done
+
+          if [ -f "$RES/values/ic_launcher_background.xml" ]; then
+            sed -i 's/#[0-9A-Fa-f]\{6\}/#FFFFFF/g' "$RES/values/ic_launcher_background.xml"
+          fi
+
+      - name: Configure AndroidManifest & fullscreen WebView MainActivity
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "WAKE_LOCK" "$MANIFEST"; then
+            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />|' "$MANIFEST"
+          fi
+          sed -i 's|<application|<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"|' "$MANIFEST"
+
+          cat <<'EOF' > android/app/src/main/java/com/endcar/app/MainActivity.java
+          package com.endcar.app;
+
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              hideSystemUI();
+            }
+
+            @Override
+            public void onStart() {
+              super.onStart();
+              if (this.bridge != null && this.bridge.getWebView() != null) {
+                WebView webView = this.bridge.getWebView();
+                WebSettings settings = webView.getSettings();
+                settings.setMediaPlaybackRequiresUserGesture(false);
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                settings.setDomStorageEnabled(true);
+                settings.setJavaScriptEnabled(true);
+              }
+            }
+
+            @Override
+            public void onWindowFocusChanged(boolean hasFocus) {
+              super.onWindowFocusChanged(hasFocus);
+              if (hasFocus) {
+                hideSystemUI();
+              }
+            }
+
+            private void hideSystemUI() {
+              View decorView = getWindow().getDecorView();
+              decorView.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  | View.SYSTEM_UI_FLAG_FULLSCREEN
+              );
+            }
+          }
+          EOF
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare ENDCAR.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ENDCAR.apk
+          ls -lh ENDCAR.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ENDCAR-APK
+          path: ENDCAR.apk
+
+      - name: Publish ENDCAR.apk to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create latest ENDCAR.apk \
+            --clobber \
+            --title "ENDCAR Android APK" \
+            --notes "ENDCAR Tam Ekran Araç Multimedya Android uygulaması. Doğrudan ENDCAR.apk dosyasını indirip Android cihazınıza kurabilirsiniz."

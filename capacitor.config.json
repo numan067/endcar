@@ -1,0 +1,15 @@
+{
+  "appId": "com.endcar.app",
+  "appName": "ENDCAR",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0B0D11",
+    "webContentsDebuggingEnabled": false
+  }
+}
