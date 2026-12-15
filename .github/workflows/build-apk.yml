@@ -38,6 +38,13 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Android Auto Car App & WebKit dependencies
+        run: |
+          GRADLE="android/app/build.gradle"
+          if ! grep -q "androidx.car.app:app" "$GRADLE"; then
+            sed -i 's|dependencies {|dependencies {\n    implementation "androidx.car.app:app:1.4.0"\n    implementation "androidx.webkit:webkit:1.12.1"|' "$GRADLE"
+          fi
+
       - name: Apply ENDCAR logo to all Android launcher & splash icons
         run: |
           command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
@@ -74,15 +81,66 @@ jobs:
             sed -i 's/#[0-9A-Fa-f]\{6\}/#FFFFFF/g' "$RES/values/ic_launcher_background.xml"
           fi
 
-      - name: Configure AndroidManifest & fullscreen WebView MainActivity
+      - name: Configure Android Auto Descriptor, Manifest, MainActivity & CarAppService
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "WAKE_LOCK" "$MANIFEST"; then
-            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />|' "$MANIFEST"
-          fi
-          sed -i 's|<application|<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"|' "$MANIFEST"
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/xml"
+          cat <<'EOF' > "$RES/xml/automotive_app_desc.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <automotiveApp>
+              <uses name="template" />
+          </automotiveApp>
+          EOF
 
-          cat <<'EOF' > android/app/src/main/java/com/endcar/app/MainActivity.java
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          python3 - <<'PYEOF'
+          with open("android/app/src/main/AndroidManifest.xml", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          perms = '''    <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+              <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+          '''
+
+          if 'androidx.car.app.NAVIGATION_TEMPLATES' not in content:
+              content = content.replace('<application', perms + '    <application', 1)
+
+          if 'usesCleartextTraffic' not in content:
+              content = content.replace(
+                  '<application',
+                  '<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"',
+                  1
+              )
+
+          car_block = '''
+                  <meta-data
+                      android:name="com.google.android.gms.car.application"
+                      android:resource="@xml/automotive_app_desc" />
+                  <meta-data
+                      android:name="androidx.car.app.minCarApiLevel"
+                      android:value="1" />
+
+                  <service
+                      android:name=".EndcarCarAppService"
+                      android:exported="true"
+                      android:label="ENDCAR">
+                      <intent-filter>
+                          <action android:name="androidx.car.app.CarAppService" />
+                          <category android:name="androidx.car.app.category.NAVIGATION" />
+                      </intent-filter>
+                  </service>
+              </application>'''
+
+          if 'EndcarCarAppService' not in content:
+              content = content.replace('</application>', car_block, 1)
+
+          with open("android/app/src/main/AndroidManifest.xml", "w", encoding="utf-8") as f:
+              f.write(content)
+          PYEOF
+
+          JAVA_DIR="android/app/src/main/java/com/endcar/app"
+
+          cat <<'EOF' > "$JAVA_DIR/MainActivity.java"
           package com.endcar.app;
 
           import android.os.Bundle;
@@ -135,6 +193,332 @@ jobs:
           }
           EOF
 
+          cat <<'EOF' > "$JAVA_DIR/EndcarCarAppService.java"
+          package com.endcar.app;
+
+          import android.content.Intent;
+          import androidx.annotation.NonNull;
+          import androidx.car.app.CarAppService;
+          import androidx.car.app.Screen;
+          import androidx.car.app.Session;
+          import androidx.car.app.validation.HostValidator;
+
+          public class EndcarCarAppService extends CarAppService {
+            @NonNull
+            @Override
+            public HostValidator createHostValidator() {
+              return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR;
+            }
+
+            @NonNull
+            @Override
+            public Session onCreateSession() {
+              return new Session() {
+                @NonNull
+                @Override
+                public Screen onCreateScreen(@NonNull Intent intent) {
+                  return new EndcarCarScreen(getCarContext());
+                }
+              };
+            }
+          }
+          EOF
+
+          cat <<'EOF' > "$JAVA_DIR/EndcarCarScreen.java"
+          package com.endcar.app;
+
+          import android.app.Presentation;
+          import android.content.Context;
+          import android.graphics.Color;
+          import android.hardware.display.DisplayManager;
+          import android.hardware.display.VirtualDisplay;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.SystemClock;
+          import android.view.Display;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import androidx.annotation.NonNull;
+          import androidx.annotation.Nullable;
+          import androidx.car.app.AppManager;
+          import androidx.car.app.CarContext;
+          import androidx.car.app.Screen;
+          import androidx.car.app.SurfaceCallback;
+          import androidx.car.app.SurfaceContainer;
+          import androidx.car.app.model.Action;
+          import androidx.car.app.model.ActionStrip;
+          import androidx.car.app.model.CarColor;
+          import androidx.car.app.model.Template;
+          import androidx.car.app.navigation.model.NavigationTemplate;
+          import androidx.webkit.WebViewAssetLoader;
+          import java.io.InputStream;
+
+          public class EndcarCarScreen extends Screen implements SurfaceCallback {
+            private final Handler mainHandler = new Handler(Looper.getMainLooper());
+            private VirtualDisplay virtualDisplay;
+            private EndcarPresentation presentation;
+
+            public EndcarCarScreen(@NonNull CarContext carContext) {
+              super(carContext);
+              carContext.getCarService(AppManager.class).setSurfaceCallback(this);
+            }
+
+            @NonNull
+            @Override
+            public Template onGetTemplate() {
+              ActionStrip actionStrip = new ActionStrip.Builder()
+                .addAction(
+                  new Action.Builder()
+                    .setTitle("ENDCAR")
+                    .setOnClickListener(() -> mainHandler.post(() -> {
+                      if (presentation != null) presentation.loadHome();
+                    }))
+                    .build()
+                )
+                .addAction(
+                  new Action.Builder()
+                    .setTitle("Yenile")
+                    .setOnClickListener(() -> mainHandler.post(() -> {
+                      if (presentation != null) presentation.reload();
+                    }))
+                    .build()
+                )
+                .build();
+
+              ActionStrip mapActionStrip = new ActionStrip.Builder()
+                .addAction(Action.PAN)
+                .build();
+
+              return new NavigationTemplate.Builder()
+                .setActionStrip(actionStrip)
+                .setMapActionStrip(mapActionStrip)
+                .setBackgroundColor(CarColor.createCustom(0xFF0B0D11, 0xFF0B0D11))
+                .build();
+            }
+
+            @Override
+            public void onSurfaceAvailable(@NonNull SurfaceContainer surfaceContainer) {
+              if (surfaceContainer.getSurface() == null) return;
+              int width = Math.max(surfaceContainer.getWidth(), 800);
+              int height = Math.max(surfaceContainer.getHeight(), 480);
+              int dpi = surfaceContainer.getDpi() > 0 ? surfaceContainer.getDpi() : 160;
+
+              mainHandler.post(() -> {
+                releaseSurface();
+                DisplayManager dm = (DisplayManager) getCarContext().getSystemService(Context.DISPLAY_SERVICE);
+                if (dm == null) return;
+                virtualDisplay = dm.createVirtualDisplay(
+                  "ENDCAR_AA_DISPLAY",
+                  width,
+                  height,
+                  dpi,
+                  surfaceContainer.getSurface(),
+                  DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
+                );
+                if (virtualDisplay != null && virtualDisplay.getDisplay() != null) {
+                  presentation = new EndcarPresentation(getCarContext(), virtualDisplay.getDisplay());
+                  presentation.show();
+                }
+              });
+            }
+
+            @Override
+            public void onSurfaceDestroyed(@NonNull SurfaceContainer surfaceContainer) {
+              mainHandler.post(this::releaseSurface);
+            }
+
+            @Override
+            public void onClick(float x, float y) {
+              mainHandler.post(() -> {
+                if (presentation != null) {
+                  presentation.dispatchTap(x, y);
+                }
+              });
+            }
+
+            @Override
+            public void onScroll(float distanceX, float distanceY) {
+              mainHandler.post(() -> {
+                if (presentation != null) {
+                  presentation.scrollWeb(Math.round(distanceX), Math.round(distanceY));
+                }
+              });
+            }
+
+            private void releaseSurface() {
+              if (presentation != null) {
+                try {
+                  presentation.cleanup();
+                  presentation.dismiss();
+                } catch (Exception ignored) {}
+                presentation = null;
+              }
+              if (virtualDisplay != null) {
+                try {
+                  virtualDisplay.release();
+                } catch (Exception ignored) {}
+                virtualDisplay = null;
+              }
+            }
+
+            private static class EndcarPresentation extends Presentation {
+              private FrameLayout rootLayout;
+              private WebView webView;
+              private View customFullscreenView;
+              private WebChromeClient.CustomViewCallback customViewCallback;
+
+              EndcarPresentation(Context outerContext, Display display) {
+                super(outerContext, display);
+              }
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                super.onCreate(savedInstanceState);
+                rootLayout = new FrameLayout(getContext());
+                rootLayout.setBackgroundColor(Color.parseColor("#0B0D11"));
+                rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
+                  ViewGroup.LayoutParams.MATCH_PARENT,
+                  ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+
+                webView = new WebView(getContext());
+                webView.setBackgroundColor(Color.parseColor("#0B0D11"));
+                webView.setLayoutParams(new FrameLayout.LayoutParams(
+                  ViewGroup.LayoutParams.MATCH_PARENT,
+                  ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+
+                WebSettings settings = webView.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setMediaPlaybackRequiresUserGesture(false);
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                settings.setAllowFileAccess(true);
+                settings.setUseWideViewPort(true);
+                settings.setLoadWithOverviewMode(true);
+
+                final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                  .addPathHandler("/", path -> {
+                    try {
+                      String assetPath = (path == null || path.isEmpty() || "/".equals(path))
+                        ? "public/index.html"
+                        : "public/" + (path.startsWith("/") ? path.substring(1) : path);
+                      InputStream is = getContext().getAssets().open(assetPath);
+                      return new WebResourceResponse(guessMimeType(assetPath), "UTF-8", is);
+                    } catch (Exception e) {
+                      return null;
+                    }
+                  })
+                  .build();
+
+                webView.setWebViewClient(new WebViewClient() {
+                  @Nullable
+                  @Override
+                  public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    return assetLoader.shouldInterceptRequest(request.getUrl());
+                  }
+                });
+
+                webView.setWebChromeClient(new WebChromeClient() {
+                  @Override
+                  public void onShowCustomView(View view, CustomViewCallback callback) {
+                    if (customFullscreenView != null) {
+                      onHideCustomView();
+                    }
+                    customFullscreenView = view;
+                    customViewCallback = callback;
+                    rootLayout.addView(view, new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.MATCH_PARENT
+                    ));
+                    webView.setVisibility(View.GONE);
+                  }
+
+                  @Override
+                  public void onHideCustomView() {
+                    if (customFullscreenView != null) {
+                      rootLayout.removeView(customFullscreenView);
+                      customFullscreenView = null;
+                    }
+                    if (customViewCallback != null) {
+                      customViewCallback.onCustomViewHidden();
+                      customViewCallback = null;
+                    }
+                    webView.setVisibility(View.VISIBLE);
+                  }
+                });
+
+                rootLayout.addView(webView);
+                setContentView(rootLayout);
+                loadHome();
+              }
+
+              void loadHome() {
+                if (webView != null) {
+                  webView.loadUrl("https://appassets.androidplatform.net/index.html");
+                }
+              }
+
+              void reload() {
+                if (webView != null) {
+                  webView.reload();
+                }
+              }
+
+              void dispatchTap(float x, float y) {
+                View target = customFullscreenView != null ? customFullscreenView : webView;
+                if (target == null) return;
+                long now = SystemClock.uptimeMillis();
+                MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+                MotionEvent up = MotionEvent.obtain(now, now + 50, MotionEvent.ACTION_UP, x, y, 0);
+                target.dispatchTouchEvent(down);
+                target.dispatchTouchEvent(up);
+                down.recycle();
+                up.recycle();
+              }
+
+              void scrollWeb(int dx, int dy) {
+                if (webView != null) {
+                  webView.scrollBy(dx, dy);
+                }
+              }
+
+              void cleanup() {
+                if (webView != null) {
+                  webView.stopLoading();
+                  webView.loadUrl("about:blank");
+                  webView.destroy();
+                  webView = null;
+                }
+              }
+
+              private static String guessMimeType(String path) {
+                String p = path.toLowerCase();
+                if (p.endsWith(".html")) return "text/html";
+                if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";
+                if (p.endsWith(".css")) return "text/css";
+                if (p.endsWith(".json") || p.endsWith(".webmanifest")) return "application/json";
+                if (p.endsWith(".png")) return "image/png";
+                if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+                if (p.endsWith(".svg")) return "image/svg+xml";
+                if (p.endsWith(".woff2")) return "font/woff2";
+                if (p.endsWith(".woff")) return "font/woff";
+                if (p.endsWith(".ico")) return "image/x-icon";
+                return "application/octet-stream";
+              }
+            }
+          }
+          EOF
+
       - name: Build Android APK
         working-directory: android
         run: |
@@ -162,5 +546,5 @@ jobs:
             gh release create latest ENDCAR.apk \
               --latest \
               --title "ENDCAR Android APK" \
-              --notes "ENDCAR Tam Ekran Araç Multimedya Android uygulaması. Doğrudan ENDCAR.apk dosyasını indirip Android cihazınıza kurabilirsiniz."
+              --notes "ENDCAR Tam Ekran Araç Multimedya ve Android Auto destekli APK."
           fi
