@@ -54,7 +54,26 @@ function readStorage<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<MolaTab>('cockpit');
+  const [activeTab, setActiveTab] = useState<MolaTab>(() => {
+    const h = window.location.hash.replace('#', '');
+    if (h === 'youtube' || h === 'tv' || h === 'radio' || h === 'apps' || h === 'settings') {
+      return h;
+    }
+    return 'cockpit';
+  });
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const h = window.location.hash.replace('#', '');
+      if (h === 'youtube' || h === 'tv' || h === 'radio' || h === 'apps' || h === 'settings') {
+        setActiveTab(h);
+      } else {
+        setActiveTab('cockpit');
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Persisted Settings
   const [settings, setSettings] = useState<MolaSettings>(() => ({

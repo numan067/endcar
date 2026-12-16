@@ -81,7 +81,12 @@ jobs:
             sed -i 's/#[0-9A-Fa-f]\{6\}/#FFFFFF/g' "$RES/values/ic_launcher_background.xml"
           fi
 
-      - name: Configure Android Auto Descriptor, Manifest, MainActivity, MediaService & CarAppService
+          # Create distinct dark-framed variant for ENDCAR Tam Ekran icon
+          mkdir -p "$RES/drawable"
+          convert "$LOGO" -resize "192x192!" "$RES/drawable/ic_endcar_main.png"
+          convert "$LOGO" -resize "168x168!" -background "#0B0D11" -gravity center -extent "192x192" -bordercolor "#2563EB" -border 6 "$RES/drawable/ic_endcar_fullscreen.png"
+
+      - name: Configure Android Auto Descriptor, Manifest, MainActivity, MediaService & Dual CarAppServices
         run: |
           RES="android/app/src/main/res"
           mkdir -p "$RES/xml"
@@ -139,8 +144,20 @@ jobs:
                   <service
                       android:name=".EndcarCarAppService"
                       android:exported="true"
-                      android:icon="@mipmap/ic_launcher"
+                      android:icon="@drawable/ic_endcar_main"
                       android:label="ENDCAR">
+                      <intent-filter>
+                          <action android:name="androidx.car.app.CarAppService" />
+                          <category android:name="androidx.car.app.category.NAVIGATION" />
+                          <category android:name="android.intent.category.APP_MAPS" />
+                      </intent-filter>
+                  </service>
+
+                  <service
+                      android:name=".EndcarFullScreenService"
+                      android:exported="true"
+                      android:icon="@drawable/ic_endcar_fullscreen"
+                      android:label="ENDCAR Tam Ekran">
                       <intent-filter>
                           <action android:name="androidx.car.app.CarAppService" />
                           <category android:name="androidx.car.app.category.NAVIGATION" />
@@ -151,7 +168,7 @@ jobs:
                   <service
                       android:name=".EndcarMediaService"
                       android:exported="true"
-                      android:icon="@mipmap/ic_launcher"
+                      android:icon="@drawable/ic_endcar_main"
                       android:label="ENDCAR Medya">
                       <intent-filter>
                           <action android:name="android.media.browse.MediaBrowserService" />
@@ -174,6 +191,7 @@ jobs:
           import android.os.Bundle;
           import android.view.View;
           import android.view.WindowManager;
+          import android.webkit.CookieManager;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import com.getcapacitor.BridgeActivity;
@@ -196,6 +214,7 @@ jobs:
                 settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
                 settings.setDomStorageEnabled(true);
                 settings.setJavaScriptEnabled(true);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
               }
             }
 
@@ -264,7 +283,7 @@ jobs:
               MediaDescriptionCompat radioDesc = new MediaDescriptionCompat.Builder()
                 .setMediaId("endcar_radio")
                 .setTitle("ENDCAR Radyo ve Medya")
-                .setSubtitle("Tam ekran video ve radyo için araç ekranında ENDCAR'ı açın")
+                .setSubtitle("Araç ekranında ENDCAR veya ENDCAR Tam Ekran'ı açın")
                 .build();
               items.add(new MediaBrowserCompat.MediaItem(radioDesc, MediaBrowserCompat.MediaItem.FLAG_BROWSABLE));
               result.sendResult(items);
@@ -296,7 +315,38 @@ jobs:
                 @NonNull
                 @Override
                 public Screen onCreateScreen(@NonNull Intent intent) {
-                  return new EndcarCarScreen(getCarContext());
+                  return new EndcarCarScreen(getCarContext(), "");
+                }
+              };
+            }
+          }
+          EOF
+
+          cat <<'EOF' > "$JAVA_DIR/EndcarFullScreenService.java"
+          package com.endcar.app;
+
+          import android.content.Intent;
+          import androidx.annotation.NonNull;
+          import androidx.car.app.CarAppService;
+          import androidx.car.app.Screen;
+          import androidx.car.app.Session;
+          import androidx.car.app.validation.HostValidator;
+
+          public class EndcarFullScreenService extends CarAppService {
+            @NonNull
+            @Override
+            public HostValidator createHostValidator() {
+              return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR;
+            }
+
+            @NonNull
+            @Override
+            public Session onCreateSession() {
+              return new Session() {
+                @NonNull
+                @Override
+                public Screen onCreateScreen(@NonNull Intent intent) {
+                  return new EndcarCarScreen(getCarContext(), "#youtube");
                 }
               };
             }
@@ -319,6 +369,7 @@ jobs:
           import android.view.MotionEvent;
           import android.view.View;
           import android.view.ViewGroup;
+          import android.webkit.CookieManager;
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebResourceResponse;
@@ -343,11 +394,13 @@ jobs:
 
           public class EndcarCarScreen extends Screen implements SurfaceCallback {
             private final Handler mainHandler = new Handler(Looper.getMainLooper());
+            private final String initialHash;
             private VirtualDisplay virtualDisplay;
             private EndcarPresentation presentation;
 
-            public EndcarCarScreen(@NonNull CarContext carContext) {
+            public EndcarCarScreen(@NonNull CarContext carContext, @NonNull String initialHash) {
               super(carContext);
+              this.initialHash = initialHash;
               carContext.getCarService(AppManager.class).setSurfaceCallback(this);
             }
 
@@ -359,15 +412,15 @@ jobs:
                   new Action.Builder()
                     .setTitle("ENDCAR")
                     .setOnClickListener(() -> mainHandler.post(() -> {
-                      if (presentation != null) presentation.loadHome();
+                      if (presentation != null) presentation.loadPath("");
                     }))
                     .build()
                 )
                 .addAction(
                   new Action.Builder()
-                    .setTitle("Yenile")
+                    .setTitle("YouTube")
                     .setOnClickListener(() -> mainHandler.post(() -> {
-                      if (presentation != null) presentation.reload();
+                      if (presentation != null) presentation.loadPath("#youtube");
                     }))
                     .build()
                 )
@@ -404,7 +457,7 @@ jobs:
                   DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
                 );
                 if (virtualDisplay != null && virtualDisplay.getDisplay() != null) {
-                  presentation = new EndcarPresentation(getCarContext(), virtualDisplay.getDisplay());
+                  presentation = new EndcarPresentation(getCarContext(), virtualDisplay.getDisplay(), initialHash);
                   presentation.show();
                 }
               });
@@ -450,13 +503,15 @@ jobs:
             }
 
             private static class EndcarPresentation extends Presentation {
+              private final String initialHash;
               private FrameLayout rootLayout;
               private WebView webView;
               private View customFullscreenView;
               private WebChromeClient.CustomViewCallback customViewCallback;
 
-              EndcarPresentation(Context outerContext, Display display) {
+              EndcarPresentation(Context outerContext, Display display, String initialHash) {
                 super(outerContext, display);
+                this.initialHash = initialHash;
               }
 
               @Override
@@ -484,6 +539,7 @@ jobs:
                 settings.setAllowFileAccess(true);
                 settings.setUseWideViewPort(true);
                 settings.setLoadWithOverviewMode(true);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
                 final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                   .addPathHandler("/", path -> {
@@ -538,18 +594,12 @@ jobs:
 
                 rootLayout.addView(webView);
                 setContentView(rootLayout);
-                loadHome();
+                loadPath(initialHash);
               }
 
-              void loadHome() {
+              void loadPath(String hash) {
                 if (webView != null) {
-                  webView.loadUrl("https://appassets.androidplatform.net/index.html");
-                }
-              }
-
-              void reload() {
-                if (webView != null) {
-                  webView.reload();
+                  webView.loadUrl("https://appassets.androidplatform.net/index.html" + (hash == null ? "" : hash));
                 }
               }
 
@@ -625,5 +675,5 @@ jobs:
             gh release create latest ENDCAR.apk \
               --latest \
               --title "ENDCAR Android APK" \
-              --notes "ENDCAR Tam Ekran Araç Multimedya ve Android Auto destekli APK."
+              --notes "ENDCAR ve ENDCAR Tam Ekran destekli Android Auto APK."
           fi
