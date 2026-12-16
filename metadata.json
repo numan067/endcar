@@ -1,6 +1,6 @@
 {
-  "name": "Mola — Araç Multimedya Merkezi",
-  "description": "Android ve araç ekranları için Canlı TV, YouTube, Online Radyo, 5-Bant Ekolayzer ve Hızlı Uygulamalar sunan park modu multimedya merkezi.",
-  "requestFramePermissions": [],
+  "name": "ENDCAR — Akıllı Araç Multimedya Sistemi",
+  "description": "ENDCAR araç içi multimedya kokpiti: Endam sesli asistan, reklamsız tam ekran YouTube, YouTube Müzik, Canlı TV, Online Radyo, Harita, Park Yeri İşaretleme ve WhatsApp/Sosyal Medya başlatıcı.",
+  "requestFramePermissions": ["microphone", "geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

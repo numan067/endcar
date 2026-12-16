@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EQUALIZER_BANDS_META } from '../data/defaults';
-import type { RadioStation } from '../types/mola';
+import type { RadioStation } from '../types/endcar';
 
-const EQ_STORAGE_KEY = 'mola_eq_gains_v1';
-const VOL_STORAGE_KEY = 'mola_volume_v1';
+const EQ_STORAGE_KEY = 'endcar_eq_gains_v1';
+const VOL_STORAGE_KEY = 'endcar_volume_v1';
 
 export function useAudioEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -110,7 +110,6 @@ export function useAudioEngine() {
       setCurrentStation(station);
       setIsBuffering(true);
 
-      // First try with CORS enabled so Web Audio 5-Band EQ processes live audio
       const tryPlay = async (useCors: boolean): Promise<boolean> => {
         const audio = setupAudioElement(useCors);
         audio.src = station.streamUrl;
@@ -143,7 +142,6 @@ export function useAudioEngine() {
 
       const corsSucceeded = await tryPlay(true);
       if (!corsSucceeded) {
-        // Fallback to direct stream playback without CORS restriction
         const directSucceeded = await tryPlay(false);
         if (!directSucceeded) {
           setIsBuffering(false);

@@ -1,11 +1,13 @@
 import type {
   AppShortcut,
+  DriverProfile,
+  EndcarSettings,
   EqualizerPreset,
-  MolaSettings,
+  InstalledPhoneApp,
   RadioStation,
   TvChannel,
   YouTubeItem,
-} from '../types/mola';
+} from '../types/endcar';
 
 export const DEFAULT_TV_CHANNELS: TvChannel[] = [
   {
@@ -86,7 +88,7 @@ export const DEFAULT_YOUTUBE_ITEMS: YouTubeItem[] = [
   {
     id: 'yt-lofi-drive',
     videoId: 'jfKfPfyJRdk',
-    title: 'Lofi Hip Hop Radio — Sakin Sürüş & Mola Müzikleri',
+    title: 'Lofi Hip Hop Radio — Sakin Sürüş Müzikleri',
     channel: 'Lofi Girl',
     category: 'Müzik',
     duration: 'Canlı',
@@ -102,7 +104,7 @@ export const DEFAULT_YOUTUBE_ITEMS: YouTubeItem[] = [
   {
     id: 'yt-jazz-cafe',
     videoId: 'Dx5qFachd3A',
-    title: 'Smooth Jazz — Kahve Molası Akustik Yayın',
+    title: 'Smooth Jazz — Akustik Yolculuk Yayını',
     channel: 'Cafe Music BGM',
     category: 'Müzik',
     duration: 'Canlı',
@@ -110,7 +112,7 @@ export const DEFAULT_YOUTUBE_ITEMS: YouTubeItem[] = [
   {
     id: 'yt-nature-4k',
     videoId: 'BHACKCNDMW8',
-    title: '4K Doğa ve Otoyol Manzara Rahatlatıcı Belgesel',
+    title: '4K Doğa ve Otoyol Manzara Belgeseli',
     channel: 'Scenic Relaxation',
     category: 'Belgesel',
     duration: '3:00:00',
@@ -130,6 +132,41 @@ export const DEFAULT_YOUTUBE_ITEMS: YouTubeItem[] = [
     channel: 'Euronews',
     category: 'Haber',
     duration: 'Canlı',
+  },
+];
+
+export const DEFAULT_YTMUSIC_ITEMS: YouTubeItem[] = [
+  {
+    id: 'ytm-lofi-beats',
+    videoId: 'jfKfPfyJRdk',
+    title: 'Gece Sürüşü Deep Lofi & Chill Mix',
+    channel: 'ENDCAR Müzik Seçkisi',
+    category: 'Müzik',
+    duration: 'Canlı',
+  },
+  {
+    id: 'ytm-synth-highway',
+    videoId: '4xDzrJKXOOY',
+    title: 'Otoyol Synthwave & Elektronik Ritmler',
+    channel: 'Synthwave Radio',
+    category: 'Müzik',
+    duration: 'Canlı',
+  },
+  {
+    id: 'ytm-acoustic-session',
+    videoId: 'Dx5qFachd3A',
+    title: 'Akustik Caz & Lounge Sürüş Listesi',
+    channel: 'Lounge Studio',
+    category: 'Müzik',
+    duration: 'Canlı',
+  },
+  {
+    id: 'ytm-deep-focus',
+    videoId: '5qap5aO4i9A',
+    title: 'Kesintisiz Enstrümantal Yol Müziği',
+    channel: 'Chillhop Music',
+    category: 'Müzik',
+    duration: 'Mix',
   },
 ];
 
@@ -202,79 +239,186 @@ export const FALLBACK_RADIO_STATIONS: RadioStation[] = [
 
 export const DEFAULT_APP_SHORTCUTS: AppShortcut[] = [
   {
+    id: 'tool-drive-timer',
+    name: 'Sürüş Sayacı',
+    subtitle: 'Yolculuk zamanlayıcı',
+    url: '#tool-drive-timer',
+    category: 'Araç',
+    accent: '#10B981',
+    builtInTool: 'drive-timer',
+  },
+  {
     id: 'tool-fuel',
     name: 'Yakıt Hesaplayıcı',
-    subtitle: 'Yol ve tüketim maliyeti',
+    subtitle: 'Tüketim ve yol maliyeti',
     url: '#tool-fuel',
     category: 'Araç',
     accent: '#2563EB',
     builtInTool: 'fuel',
   },
   {
-    id: 'tool-break',
-    name: 'Sürüş Sayacı',
-    subtitle: 'Zamanlayıcı ve hatırlatıcı',
-    url: '#tool-break',
-    category: 'Araç',
-    accent: '#10B981',
-    builtInTool: 'break-timer',
-  },
-  {
     id: 'tool-notes',
     name: 'Araç Notları',
-    subtitle: 'Bakım, lastik, plaka notu',
+    subtitle: 'Bakım, lastik ve plaka',
     url: '#tool-notes',
     category: 'Araç',
     accent: '#4F46E5',
     builtInTool: 'notes',
   },
   {
-    id: 'app-gmaps',
-    name: 'Google Haritalar',
-    subtitle: 'Canlı trafik ve rota',
-    url: 'https://www.google.com/maps',
-    category: 'Navigasyon',
-    accent: '#22C55E',
-  },
-  {
-    id: 'app-yandex-maps',
-    name: 'Yandex Haritalar',
-    subtitle: 'Türkiye yol ve radar durumu',
-    url: 'https://yandex.com.tr/harita/',
-    category: 'Navigasyon',
-    accent: '#EF4444',
-  },
-  {
-    id: 'app-spotify',
-    name: 'Spotify Web',
-    subtitle: 'Çalma listeleri ve podcast',
-    url: 'https://open.spotify.com',
-    category: 'Müzik',
-    accent: '#1DB954',
+    id: 'app-whatsapp',
+    name: 'WhatsApp',
+    subtitle: 'Mesaj ve hızlı arama',
+    url: 'https://wa.me/',
+    packageName: 'com.whatsapp',
+    category: 'Sosyal',
+    accent: '#16A34A',
   },
   {
     id: 'app-ytmusic',
     name: 'YouTube Music',
     subtitle: 'Müzik akışı ve miksler',
     url: 'https://music.youtube.com',
+    packageName: 'com.google.android.apps.youtube.music',
     category: 'Müzik',
     accent: '#E11D48',
   },
   {
-    id: 'app-vimeo',
-    name: 'Vimeo Video',
-    subtitle: 'Tam ekran video akışı',
-    url: 'https://player.vimeo.com/video/76979871',
-    category: 'Web',
+    id: 'app-gmaps',
+    name: 'Google Haritalar',
+    subtitle: 'Canlı trafik ve rota',
+    url: 'https://www.google.com/maps',
+    packageName: 'com.google.android.apps.maps',
+    category: 'Navigasyon',
+    accent: '#2563EB',
+  },
+  {
+    id: 'app-yandex-maps',
+    name: 'Yandex Navigasyon',
+    subtitle: 'Türkiye yol ve radar',
+    url: 'https://yandex.com.tr/harita/',
+    packageName: 'ru.yandex.yandexnavi',
+    category: 'Navigasyon',
+    accent: '#DC2626',
+  },
+  {
+    id: 'app-instagram',
+    name: 'Instagram',
+    subtitle: 'Sosyal medya akışı',
+    url: 'https://www.instagram.com',
+    packageName: 'com.instagram.android',
+    category: 'Sosyal',
+    accent: '#DB2777',
+  },
+  {
+    id: 'app-spotify',
+    name: 'Spotify',
+    subtitle: 'Çalma listeleri ve podcast',
+    url: 'https://open.spotify.com',
+    packageName: 'com.spotify.music',
+    category: 'Müzik',
+    accent: '#15803D',
+  },
+];
+
+export const PHONE_APP_CATALOG: InstalledPhoneApp[] = [
+  {
+    name: 'YouTube',
+    packageName: 'com.google.android.youtube',
+    category: 'Video',
+    fallbackUrl: 'https://m.youtube.com',
+    accent: '#DC2626',
+  },
+  {
+    name: 'YouTube Music',
+    packageName: 'com.google.android.apps.youtube.music',
+    category: 'Müzik',
+    fallbackUrl: 'https://music.youtube.com',
+    accent: '#E11D48',
+  },
+  {
+    name: 'WhatsApp',
+    packageName: 'com.whatsapp',
+    category: 'Sosyal',
+    fallbackUrl: 'https://wa.me/',
+    accent: '#16A34A',
+  },
+  {
+    name: 'WhatsApp Business',
+    packageName: 'com.whatsapp.w4b',
+    category: 'Sosyal',
+    fallbackUrl: 'https://wa.me/',
+    accent: '#15803D',
+  },
+  {
+    name: 'Google Haritalar',
+    packageName: 'com.google.android.apps.maps',
+    category: 'Navigasyon',
+    fallbackUrl: 'https://www.google.com/maps',
+    accent: '#2563EB',
+  },
+  {
+    name: 'Yandex Navigasyon',
+    packageName: 'ru.yandex.yandexnavi',
+    category: 'Navigasyon',
+    fallbackUrl: 'https://yandex.com.tr/harita/',
+    accent: '#DC2626',
+  },
+  {
+    name: 'Waze Navigasyon',
+    packageName: 'com.waze',
+    category: 'Navigasyon',
+    fallbackUrl: 'https://www.waze.com/live-map',
+    accent: '#0284C7',
+  },
+  {
+    name: 'Instagram',
+    packageName: 'com.instagram.android',
+    category: 'Sosyal',
+    fallbackUrl: 'https://www.instagram.com',
+    accent: '#DB2777',
+  },
+  {
+    name: 'Telegram',
+    packageName: 'org.telegram.messenger',
+    category: 'Sosyal',
+    fallbackUrl: 'https://web.telegram.org',
     accent: '#0EA5E9',
   },
   {
-    id: 'app-mgm',
-    name: 'Hava Durumu (MGM)',
-    subtitle: 'Yol güzergahı tahminleri',
-    url: 'https://www.mgm.gov.tr',
-    category: 'Web',
-    accent: '#3B82F6',
+    name: 'X (Twitter)',
+    packageName: 'com.twitter.android',
+    category: 'Sosyal',
+    fallbackUrl: 'https://x.com',
+    accent: '#334155',
+  },
+  {
+    name: 'TikTok',
+    packageName: 'com.zhiliaoapp.musically',
+    category: 'Sosyal',
+    fallbackUrl: 'https://www.tiktok.com',
+    accent: '#111827',
+  },
+  {
+    name: 'Facebook',
+    packageName: 'com.facebook.katana',
+    category: 'Sosyal',
+    fallbackUrl: 'https://www.facebook.com',
+    accent: '#1D4ED8',
+  },
+  {
+    name: 'Spotify',
+    packageName: 'com.spotify.music',
+    category: 'Müzik',
+    fallbackUrl: 'https://open.spotify.com',
+    accent: '#16A34A',
+  },
+  {
+    name: 'HGS / OGS Mobil',
+    packageName: 'com.ptt.hgs',
+    category: 'Araç',
+    fallbackUrl: 'https://hgsmusteri.ptt.gov.tr',
+    accent: '#D97706',
   },
 ];
 
@@ -295,13 +439,21 @@ export const EQUALIZER_PRESETS: EqualizerPreset[] = [
   { id: 'night-soft', name: 'Gece Yumuşak', gains: [2, 1, 0, -2, -3] },
 ];
 
-export const DEFAULT_SETTINGS: MolaSettings = {
+export const DEFAULT_SETTINGS: EndcarSettings = {
   theme: 'dark',
   screenMode: 'full',
   uiScale: 1,
   dimmerOpacity: 0,
   keepScreenAwake: true,
   autoFullscreenVideo: true,
+  youtubeAdBlock: true,
+};
+
+export const DEFAULT_DRIVER_PROFILE: DriverProfile = {
+  driverName: '',
+  hasCompletedWelcome: false,
+  voiceAlwaysOn: false,
+  voiceAutoGreet: true,
 };
 
 export const IPTV_TR_PUBLIC_URL = 'https://iptv-org.github.io/iptv/countries/tr.m3u';

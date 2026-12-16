@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { EQUALIZER_BANDS_META, EQUALIZER_PRESETS } from '../data/defaults';
-import type { RadioStation } from '../types/mola';
+import type { RadioStation } from '../types/endcar';
 import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface RadioViewProps {
@@ -234,7 +234,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
                 value={volume}
                 onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
                 aria-label="Radyo ses seviyesi"
-                className="mola-slider flex-1 rounded-full bg-white/15"
+                className="endcar-slider flex-1 rounded-full bg-white/15"
               />
               <span className="w-10 text-right font-mono-tabular text-xs font-medium text-slate-300">
                 %{Math.round(volume * 100)}
@@ -291,7 +291,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
                     value={gains[index]}
                     onChange={(e) => onBandGainChange(index, Number(e.target.value))}
                     aria-label={`${band.label} kazanç`}
-                    className="mola-slider w-full rounded-full bg-slate-200 dark:bg-white/10"
+                    className="endcar-slider w-full rounded-full bg-slate-200 dark:bg-white/10"
                   />
                   <span className="text-right font-mono-tabular text-xs font-semibold text-slate-900 dark:text-slate-100">
                     {gains[index] > 0 ? `+${gains[index]}` : gains[index]} dB

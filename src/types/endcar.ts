@@ -1,4 +1,12 @@
-export type MolaTab = 'cockpit' | 'tv' | 'youtube' | 'radio' | 'apps' | 'settings';
+export type EndcarTab =
+  | 'cockpit'
+  | 'youtube'
+  | 'ytmusic'
+  | 'tv'
+  | 'radio'
+  | 'maps'
+  | 'apps'
+  | 'settings';
 
 export type ScreenMode = 'full' | 'split';
 
@@ -41,10 +49,21 @@ export interface AppShortcut {
   name: string;
   subtitle: string;
   url: string;
-  category: 'Navigasyon' | 'Müzik' | 'Araç' | 'Web';
+  packageName?: string;
+  iconDataUrl?: string;
+  category: 'Navigasyon' | 'Müzik' | 'Sosyal' | 'Video' | 'Araç' | 'Web';
   accent: string;
-  builtInTool?: 'fuel' | 'break-timer' | 'notes';
+  builtInTool?: 'fuel' | 'drive-timer' | 'notes';
   isCustom?: boolean;
+}
+
+export interface InstalledPhoneApp {
+  name: string;
+  packageName: string;
+  iconDataUrl?: string;
+  category?: AppShortcut['category'];
+  fallbackUrl?: string;
+  accent?: string;
 }
 
 export interface EqualizerBand {
@@ -59,11 +78,28 @@ export interface EqualizerPreset {
   gains: [number, number, number, number, number];
 }
 
-export interface MolaSettings {
+export interface EndcarSettings {
   theme: 'dark' | 'light';
   screenMode: ScreenMode;
   uiScale: UiScale;
   dimmerOpacity: number; // 0 to 0.65 for night driving eye comfort
   keepScreenAwake: boolean;
   autoFullscreenVideo: boolean;
+  youtubeAdBlock: boolean;
+}
+
+export interface DriverProfile {
+  driverName: string;
+  hasCompletedWelcome: boolean;
+  voiceAlwaysOn: boolean;
+  voiceAutoGreet: boolean;
+}
+
+export interface ParkingSpot {
+  lat: number;
+  lng: number;
+  savedAt: string;
+  note: string;
+  floor?: string;
+  accuracy?: number;
 }

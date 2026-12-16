@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { IPTV_TR_PUBLIC_URL } from '../data/defaults';
-import type { ScreenMode, TvChannel } from '../types/mola';
+import type { ScreenMode, TvChannel } from '../types/endcar';
 import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface LiveTvViewProps {

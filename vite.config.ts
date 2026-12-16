@@ -15,11 +15,11 @@ export default defineConfig(() => {
         includeAssets: ['favicon.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'ENDCAR — Araç Multimedya Sistemi',
+          name: 'ENDCAR — Akıllı Araç Multimedya Sistemi',
           short_name: 'ENDCAR',
-          description: 'Araç ekranları ve Android için tam ekran YouTube, Canlı TV, Online Radyo ve Ekolayzer multimedya merkezi.',
-          theme_color: '#0B0D11',
-          background_color: '#0B0D11',
+          description: 'Endam sesli asistan, reklamsız tam ekran YouTube, YouTube Müzik, Canlı TV, Harita ve Park Yeri araç multimedya kokpiti.',
+          theme_color: '#090C12',
+          background_color: '#090C12',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -46,6 +46,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
           runtimeCaching: [
             {
@@ -105,7 +106,7 @@ export default defineConfig(() => {
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'hls.js'],
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'hls.js', 'leaflet'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],
