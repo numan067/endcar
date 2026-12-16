@@ -78,6 +78,8 @@ export interface EqualizerPreset {
   gains: [number, number, number, number, number];
 }
 
+export type MapProvider = 'google' | 'yandex';
+
 export interface EndcarSettings {
   theme: 'dark' | 'light';
   screenMode: ScreenMode;
@@ -86,6 +88,7 @@ export interface EndcarSettings {
   keepScreenAwake: boolean;
   autoFullscreenVideo: boolean;
   youtubeAdBlock: boolean;
+  preferredMapApp: MapProvider;
 }
 
 export interface DriverProfile {
@@ -102,4 +105,9 @@ export interface ParkingSpot {
   note: string;
   floor?: string;
   accuracy?: number;
+}
+
+export interface AssistantTurn {
+  role: 'user' | 'assistant';
+  text: string;
 }

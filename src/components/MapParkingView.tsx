@@ -12,22 +12,26 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import type { ParkingSpot } from '../types/endcar';
-import { launchPhonePackageOrUrl } from '../utils/nativeBridge';
+import type { MapProvider, ParkingSpot } from '../types/endcar';
+import { openMapHomeOrSearch, openMapNavigation } from '../utils/nativeBridge';
 import { distanceMeters, formatDistanceLabel } from '../utils/turkish';
 
 interface MapParkingViewProps {
   theme: 'dark' | 'light';
   parkingSpot: ParkingSpot | null;
+  preferredMapApp: MapProvider;
+  onChangeMapProvider: (provider: MapProvider) => void;
   onSaveParkingSpot: (spot: ParkingSpot) => void;
   onClearParkingSpot: () => void;
 }
 
-const DEFAULT_COORDS: [number, number] = [41.0082, 28.9784]; // İstanbul fallback before GPS lock
+const DEFAULT_COORDS: [number, number] = [41.0082, 28.9784];
 
 export const MapParkingView: React.FC<MapParkingViewProps> = ({
   theme,
   parkingSpot,
+  preferredMapApp,
+  onChangeMapProvider,
   onSaveParkingSpot,
   onClearParkingSpot,
 }) => {
@@ -43,8 +47,8 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
   const [gpsStatus, setGpsStatus] = useState<string>('Konum alınıyor...');
   const [floorInput, setFloorInput] = useState(parkingSpot?.floor || '');
   const [noteInput, setNoteInput] = useState(parkingSpot?.note || '');
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
-  // Initialize Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
@@ -73,6 +77,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
         floor: floorInput.trim() || undefined,
         note: noteInput.trim() || 'Haritadan işaretlenen park noktası',
       });
+      setStatusFeedback('Park konumu haritadan güncellendi.');
     });
 
     mapRef.current = map;
@@ -87,7 +92,6 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync Dark / Light map tiles with Cockpit theme
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -109,10 +113,9 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
     tileLayerRef.current = layer;
   }, [theme]);
 
-  // Live GPS Tracking
   const requestGpsFix = () => {
     if (!('geolocation' in navigator)) {
-      setGpsStatus('Cihaz konum servisi desteklemiyor. Haritaya dokunarak park yeri seçebilirsiniz.');
+      setGpsStatus('Konum servisi desteklenmiyor. Haritaya dokunarak seçebilirsiniz.');
       return;
     }
     setGpsStatus('GPS uydularına bağlanılıyor...');
@@ -132,7 +135,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
         }
       },
       () => {
-        setGpsStatus('Konum izni bekleniyor. Harita üzerinde herhangi bir yere dokunarak da işaretleyebilirsiniz.');
+        setGpsStatus('Konum izni bekleniyor. Harita üzerinden dokunarak da seçebilirsiniz.');
       },
       { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 }
     );
@@ -158,7 +161,6 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
     return () => navigator.geolocation.clearWatch(watchId);
   }, []);
 
-  // Update User Blue Dot Marker
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !currentCoords) return;
@@ -178,7 +180,6 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
     }
   }, [currentCoords]);
 
-  // Update Parking Pin Marker
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -197,7 +198,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
       });
       parkingMarkerRef.current = L.marker([parkingSpot.lat, parkingSpot.lng], { icon }).addTo(map);
       parkingMarkerRef.current.bindTooltip(
-        `Park Yeri (${parkingSpot.savedAt})${parkingSpot.floor ? ' · ' + parkingSpot.floor : ''}`,
+        `Arabam (${parkingSpot.savedAt})${parkingSpot.floor ? ' · ' + parkingSpot.floor : ''}`,
         { direction: 'top' }
       );
     }
@@ -219,9 +220,19 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
       note: noteInput.trim() || 'Aracım buraya park edildi',
       accuracy: accuracy ?? undefined,
     });
+    setStatusFeedback(`Park konumunuz saat ${nowLabel} itibarıyla kaydedildi.`);
     if (mapRef.current) {
       mapRef.current.setView([lat, lng], 17, { animate: true });
     }
+  };
+
+  const handleWhereIsMyCar = () => {
+    if (!parkingSpot) {
+      setStatusFeedback('Henüz park konumu kayıtlı değil. Önce "Park Ettim" butonuna dokunun.');
+      return;
+    }
+    mapRef.current?.setView([parkingSpot.lat, parkingSpot.lng], 17, { animate: true });
+    openMapNavigation(preferredMapApp, parkingSpot.lat, parkingSpot.lng, 'walking');
   };
 
   const distanceToCar =
@@ -229,188 +240,217 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
       ? distanceMeters(currentCoords[0], currentCoords[1], parkingSpot.lat, parkingSpot.lng)
       : null;
 
-  const openWalkingDirections = () => {
-    if (!parkingSpot) return;
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${parkingSpot.lat},${parkingSpot.lng}&travelmode=walking`;
-    launchPhonePackageOrUrl('com.google.android.apps.maps', url);
-  };
-
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Interactive Full Map Canvas */}
-      <div className="lg:col-span-8">
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10">
-          <div ref={mapContainerRef} className="h-[420px] w-full sm:h-[520px]" />
-
-          {/* Floating Map Controls */}
-          <div className="pointer-events-none absolute inset-x-4 top-4 z-[400] flex items-start justify-between gap-3">
-            <div className="pointer-events-auto rounded-xl border border-white/15 bg-[#090C12]/85 px-3.5 py-2 text-xs text-white backdrop-blur-md">
-              <p className="font-semibold">ENDCAR Harita &amp; Konum</p>
-              <p className="mt-0.5 text-slate-300">
-                {gpsStatus}
-                {speedKmh !== null ? ` · ${speedKmh} km/s` : ''}
-              </p>
-            </div>
-
+    <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
+      {/* Top Bar: Map Provider Selector + Instant Park Ettim / Arabam Nerede Actions */}
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] lg:grid-cols-12">
+        <div className="flex flex-col gap-1 lg:col-span-5">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            Varsayılan Harita Uygulaması
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
             <button
               type="button"
-              onClick={requestGpsFix}
-              aria-label="Konumuma odaklan"
-              className="pointer-events-auto flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-[#090C12]/90 px-3.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-blue-600"
+              onClick={() => onChangeMapProvider('google')}
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${
+                preferredMapApp === 'google'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
             >
-              <LocateFixed className="h-4 w-4 text-blue-400" />
-              <span>Konumum</span>
+              <Navigation className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Google Haritalar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeMapProvider('yandex')}
+              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${
+                preferredMapApp === 'yandex'
+                  ? 'bg-red-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Yandex Haritalar</span>
             </button>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#101520] px-4 py-3 text-xs text-slate-300">
-            <span>Haritaya dokunarak da istediğiniz noktayı park yeri olarak işaretleyebilirsiniz.</span>
-            {parkingSpot && (
-              <button
-                type="button"
-                onClick={() => mapRef.current?.setView([parkingSpot.lat, parkingSpot.lng], 17, { animate: true })}
-                className="font-semibold text-blue-400 hover:text-blue-300"
-              >
-                Aracıma Odaklan
-              </button>
-            )}
-          </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:col-span-7 lg:items-end">
+          <button
+            type="button"
+            onClick={handleMarkCurrentSpot}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white transition-colors hover:bg-blue-700 active:scale-[0.98] sm:text-sm"
+          >
+            <ParkingSquare className="h-4 w-4 shrink-0" />
+            <span className="truncate">Park Ettim</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleWhereIsMyCar}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] sm:text-sm"
+          >
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span className="truncate">Arabam Nerede</span>
+          </button>
         </div>
       </div>
 
-      {/* Right Column: Parking Marker + Quick Navigation Apps */}
-      <div className="space-y-6 lg:col-span-4">
-        {/* Park Yeri İşaretleme Card */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
-              <ParkingSquare className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Park Yeri İşaretleme
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Aracınızın GPS konumunu ve otopark bilgisini kaydedin
-              </p>
-            </div>
-          </div>
+      {statusFeedback && (
+        <p className="rounded-xl border border-blue-500/25 bg-blue-500/10 px-3.5 py-2 text-xs font-medium text-blue-500">
+          {statusFeedback}
+        </p>
+      )}
 
-          <div className="mt-4 space-y-3">
-            <input
-              type="text"
-              value={floorInput}
-              onChange={(e) => setFloorInput(e.target.value)}
-              placeholder="Kat / Kolon (Örn: -2. Kat, B-14)"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
-            />
-            <input
-              type="text"
-              value={noteInput}
-              onChange={(e) => setNoteInput(e.target.value)}
-              placeholder="Park notu (Örn: Kuzey çıkışı yanı)"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
-            />
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Map Canvas */}
+        <div className="min-w-0 lg:col-span-8">
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10">
+            <div ref={mapContainerRef} className="h-[340px] w-full sm:h-[460px]" />
 
-            <button
-              type="button"
-              onClick={handleMarkCurrentSpot}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 active:scale-[0.98]"
-            >
-              <MapPin className="h-4 w-4" />
-              <span>{parkingSpot ? 'Park Konumunu Güncelle' : 'Park Yerini İşaretle'}</span>
-            </button>
-          </div>
-
-          {parkingSpot && (
-            <div className="mt-4 rounded-xl border border-blue-500/25 bg-blue-500/8 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                    Kayıtlı Park Konumu · {parkingSpot.savedAt}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
-                    {parkingSpot.floor ? `${parkingSpot.floor} · ` : ''}
-                    {parkingSpot.note}
-                  </p>
-                  <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
-                    {parkingSpot.lat.toFixed(5)}, {parkingSpot.lng.toFixed(5)}
-                    {distanceToCar !== null ? ` · Mesafe: ${formatDistanceLabel(distanceToCar)}` : ''}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onClearParkingSpot}
-                  aria-label="Park işaretini sil"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-red-500"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex items-start justify-between gap-2">
+              <div className="pointer-events-auto min-w-0 max-w-[68%] rounded-xl border border-white/15 bg-[#090C12]/85 px-3 py-2 text-xs text-white backdrop-blur-md">
+                <p className="truncate font-semibold">ENDCAR Harita &amp; Konum</p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-300">
+                  {gpsStatus}
+                  {speedKmh !== null ? ` · ${speedKmh} km/s` : ''}
+                </p>
               </div>
 
               <button
                 type="button"
-                onClick={openWalkingDirections}
-                className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white/12 dark:hover:bg-white/20"
+                onClick={requestGpsFix}
+                aria-label="Konumuma odaklan"
+                className="pointer-events-auto flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#090C12]/90 px-3 text-xs font-semibold text-white backdrop-blur-md hover:bg-blue-600"
               >
-                <Navigation className="h-4 w-4 text-blue-400" />
-                <span>Aracıma Yol Tarifi Al</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <LocateFixed className="h-4 w-4 text-blue-400" />
+                <span>Konumum</span>
               </button>
             </div>
-          )}
-        </section>
-
-        {/* Quick Navigation Launchers */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Hızlı Navigasyon &amp; Yol Noktaları
-          </h3>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => launchPhonePackageOrUrl('com.google.android.apps.maps', 'https://www.google.com/maps')}
-              className="flex min-h-[54px] items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-left text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
-            >
-              <Navigation className="h-4 w-4 shrink-0 text-blue-500" />
-              <span>Google Haritalar</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => launchPhonePackageOrUrl('ru.yandex.yandexnavi', 'https://yandex.com.tr/harita/')}
-              className="flex min-h-[54px] items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-left text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
-            >
-              <Compass className="h-4 w-4 shrink-0 text-red-500" />
-              <span>Yandex Navi</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                launchPhonePackageOrUrl(
-                  'com.google.android.apps.maps',
-                  'https://www.google.com/maps/search/akaryakit+istasyonu/'
-                )
-              }
-              className="flex min-h-[54px] items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-left text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
-            >
-              <Fuel className="h-4 w-4 shrink-0 text-amber-500" />
-              <span>Yakın Akaryakıt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                launchPhonePackageOrUrl(
-                  'com.google.android.apps.maps',
-                  'https://www.google.com/maps/search/elektrikli+arac+sarj/'
-                )
-              }
-              className="flex min-h-[54px] items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-left text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
-            >
-              <Zap className="h-4 w-4 shrink-0 text-emerald-500" />
-              <span>Şarj İstasyonu</span>
-            </button>
           </div>
-        </section>
+        </div>
+
+        {/* Parking Notes & Quick Nav */}
+        <div className="min-w-0 space-y-4 lg:col-span-4">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Park Detayları
+            </h2>
+
+            <div className="mt-3 space-y-2.5">
+              <input
+                type="text"
+                value={floorInput}
+                onChange={(e) => setFloorInput(e.target.value)}
+                placeholder="Kat / Kolon (Örn: -2. Kat, B-14)"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+              />
+              <input
+                type="text"
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+                placeholder="Park notu (Örn: Kuzey çıkışı yanı)"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+              />
+            </div>
+
+            {parkingSpot ? (
+              <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-emerald-500">
+                      Kayıtlı Park · {parkingSpot.savedAt}
+                    </p>
+                    <p className="mt-1 truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {parkingSpot.floor ? `${parkingSpot.floor} · ` : ''}
+                      {parkingSpot.note}
+                    </p>
+                    <p className="mt-1 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                      {parkingSpot.lat.toFixed(5)}, {parkingSpot.lng.toFixed(5)}
+                      {distanceToCar !== null ? ` · ${formatDistanceLabel(distanceToCar)}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClearParkingSpot}
+                    aria-label="Park kaydını sil"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-red-500"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMapNavigation('google', parkingSpot.lat, parkingSpot.lng, 'walking')
+                    }
+                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 text-[11px] font-semibold text-white"
+                  >
+                    <span>Google’da Aç</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMapNavigation('yandex', parkingSpot.lat, parkingSpot.lng, 'walking')
+                    }
+                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-red-600 px-2 text-[11px] font-semibold text-white"
+                  >
+                    <span>Yandex’te Aç</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Aracınızı park ettiğinizde yukarıdan &ldquo;Park Ettim&rdquo; butonuna basın.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              Seçili Haritada Hızlı Aç ({preferredMapApp === 'yandex' ? 'Yandex' : 'Google'})
+            </h3>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => openMapHomeOrSearch(preferredMapApp)}
+                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+              >
+                <Navigation className="h-4 w-4 shrink-0 text-blue-500" />
+                <span className="truncate">Haritayı Aç</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
+                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+              >
+                <Fuel className="h-4 w-4 shrink-0 text-amber-500" />
+                <span className="truncate">Yakıt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openMapHomeOrSearch(preferredMapApp, 'elektrikli araç şarj')}
+                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+              >
+                <Zap className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span className="truncate">Şarj</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openMapHomeOrSearch(preferredMapApp, 'otopark')}
+                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+              >
+                <ParkingSquare className="h-4 w-4 shrink-0 text-indigo-500" />
+                <span className="truncate">Otopark</span>
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

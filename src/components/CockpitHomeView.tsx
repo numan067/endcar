@@ -1,49 +1,61 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronRight,
+  Compass,
+  Fuel,
+  Globe,
   Grid2x2,
+  Home,
   MapPin,
   MessageCircle,
   Mic,
   Music2,
-  ParkingSquare,
-  Pause,
-  Play,
+  Navigation,
+  Plus,
   Radio as RadioIcon,
   Settings,
+  Smartphone,
   Tv,
-  Volume2,
   Youtube,
 } from 'lucide-react';
 import type {
+  AppShortcut,
   EndcarTab,
+  MapProvider,
   ParkingSpot,
   RadioStation,
-  TvChannel,
-  YouTubeItem,
 } from '../types/endcar';
-import { launchPhonePackageOrUrl } from '../utils/nativeBridge';
-import { buildWelcomeGreeting, formatTurkishGenitive } from '../utils/turkish';
-import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
+import {
+  launchPhonePackageOrUrl,
+  openMapHomeOrSearch,
+  openMapNavigation,
+} from '../utils/nativeBridge';
+import { formatTurkishGenitive } from '../utils/turkish';
 
 interface CockpitHomeViewProps {
   driverName: string;
   voiceAlwaysOn: boolean;
   isListening: boolean;
   parkingSpot: ParkingSpot | null;
-  onNavigate: (tab: EndcarTab) => void;
-  onOpenAssistant: () => void;
-  onSpeakWelcome: () => void;
-  tvChannels: TvChannel[];
-  youtubeItems: YouTubeItem[];
-  radioStations: RadioStation[];
-  favoriteTvIds: string[];
-  favoriteRadioIds: string[];
+  preferredMapApp: MapProvider;
   currentStation: RadioStation | null;
   isRadioPlaying: boolean;
-  onQuickPlayTv: (channel: TvChannel) => void;
-  onQuickPlayYoutube: (item: YouTubeItem) => void;
-  onQuickPlayRadio: (station: RadioStation) => void;
-  onToggleRadioPlay: () => void;
+  customShortcuts: AppShortcut[];
+  onNavigate: (tab: EndcarTab) => void;
+  onOpenAssistant: () => void;
+  onOpenPhoneAppPicker: () => void;
+  onParkHereQuick: () => void;
+  onSpeakWelcome: () => void;
+}
+
+interface LauncherCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  gradientClass: string;
+  iconBgClass: string;
+  icon: React.ReactNode;
+  onClick: () => void;
 }
 
 export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
@@ -51,23 +63,17 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   voiceAlwaysOn,
   isListening,
   parkingSpot,
-  onNavigate,
-  onOpenAssistant,
-  onSpeakWelcome,
-  tvChannels,
-  youtubeItems,
-  radioStations,
-  favoriteTvIds,
-  favoriteRadioIds,
+  preferredMapApp,
   currentStation,
   isRadioPlaying,
-  onQuickPlayTv,
-  onQuickPlayYoutube,
-  onQuickPlayRadio,
-  onToggleRadioPlay,
+  customShortcuts,
+  onNavigate,
+  onOpenAssistant,
+  onOpenPhoneAppPicker,
+  onParkHereQuick,
+  onSpeakWelcome,
 }) => {
   const [now, setNow] = useState(() => new Date());
-  const [heroImgBroken, setHeroImgBroken] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -80,381 +86,343 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   });
 
   const dateString = now.toLocaleDateString('tr-TR', {
-    weekday: 'long',
     day: 'numeric',
     month: 'long',
+    weekday: 'long',
   });
 
-  const quickTvList =
-    favoriteTvIds.length > 0
-      ? tvChannels.filter((c) => favoriteTvIds.includes(c.id)).slice(0, 4)
-      : tvChannels.slice(0, 4);
+  const hour = now.getHours();
+  const baseGreeting =
+    hour >= 5 && hour < 12
+      ? 'Günaydın'
+      : hour >= 12 && hour < 18
+        ? 'İyi günler'
+        : 'İyi akşamlar';
 
-  const quickRadioList =
-    favoriteRadioIds.length > 0
-      ? radioStations.filter((r) => favoriteRadioIds.includes(r.id)).slice(0, 4)
-      : radioStations.slice(0, 4);
+  const greetingLine = driverName
+    ? `${baseGreeting}, ${driverName}`
+    : baseGreeting;
 
-  const heroTitle = driverName
-    ? `${formatTurkishGenitive(driverName)} Aracına Hoş Geldiniz`
-    : 'ENDCAR Araç Multimedya Sistemi';
+  const mapSubtitle =
+    preferredMapApp === 'yandex' ? 'Yandex Haritalar' : 'Google Haritalar';
 
-  const heroSubtitle = driverName
-    ? buildWelcomeGreeting(driverName)
-    : 'Reklamsız Tam Ekran YouTube, Müzik, Canlı TV, Harita ve Endam Asistan';
+  const handleWhereIsMyCar = () => {
+    if (parkingSpot) {
+      openMapNavigation(preferredMapApp, parkingSpot.lat, parkingSpot.lng, 'walking');
+    } else {
+      onNavigate('maps');
+    }
+  };
+
+  const cards: LauncherCard[] = [
+    {
+      id: 'tv',
+      title: 'TV',
+      subtitle: 'Canlı TV ve IPTV',
+      gradientClass:
+        'from-amber-900/35 via-[#181512] to-[#111319] dark:from-[#3A2B16]/75 dark:via-[#1B1712] dark:to-[#12141A]',
+      iconBgClass: 'bg-amber-600/30 text-amber-300 border-amber-500/30',
+      icon: <Tv className="h-5 w-5" />,
+      onClick: () => onNavigate('tv'),
+    },
+    {
+      id: 'youtube',
+      title: 'YouTube',
+      subtitle: 'Video izle',
+      gradientClass:
+        'from-rose-950/50 via-[#1E1316] to-[#121319] dark:from-[#43191D]/80 dark:via-[#1E1417] dark:to-[#12141A]',
+      iconBgClass: 'bg-red-600/30 text-red-400 border-red-500/30',
+      icon: <Youtube className="h-5 w-5" />,
+      onClick: () => onNavigate('youtube'),
+    },
+    {
+      id: 'ytmusic',
+      title: 'YT Müzik',
+      subtitle: 'YouTube Müzik',
+      gradientClass:
+        'from-slate-800/60 via-[#181920] to-[#12141A] dark:from-[#2B2D36]/80 dark:via-[#181A22] dark:to-[#12141A]',
+      iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
+      icon: <Music2 className="h-5 w-5" />,
+      onClick: () => onNavigate('ytmusic'),
+    },
+    {
+      id: 'phone-apps',
+      title: 'Uygulama Ekle',
+      subtitle: 'Telefondan araç ekranına',
+      gradientClass:
+        'from-cyan-950/55 via-[#121B22] to-[#11141B] dark:from-[#163644]/80 dark:via-[#131E26] dark:to-[#11141A]',
+      iconBgClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/30',
+      icon: <Smartphone className="h-5 w-5" />,
+      onClick: onOpenPhoneAppPicker,
+    },
+    {
+      id: 'radio',
+      title: 'Radyo',
+      subtitle: currentStation
+        ? `${currentStation.name} · ${isRadioPlaying ? 'Çalıyor' : 'Durdu'}`
+        : 'İnternet Radyoları',
+      gradientClass:
+        'from-emerald-950/50 via-[#121D1A] to-[#11141A] dark:from-[#163A2E]/80 dark:via-[#121E1A] dark:to-[#11141A]',
+      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      icon: <RadioIcon className="h-5 w-5" />,
+      onClick: () => onNavigate('radio'),
+    },
+    {
+      id: 'maps',
+      title: 'Harita',
+      subtitle: mapSubtitle,
+      gradientClass:
+        'from-blue-950/55 via-[#131826] to-[#11141B] dark:from-[#182E52]/80 dark:via-[#141C2B] dark:to-[#11141A]',
+      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
+      icon:
+        preferredMapApp === 'yandex' ? (
+          <Compass className="h-5 w-5" />
+        ) : (
+          <Navigation className="h-5 w-5" />
+        ),
+      onClick: () => onNavigate('maps'),
+    },
+    {
+      id: 'where-is-car',
+      title: 'Arabam Nerede',
+      subtitle: parkingSpot
+        ? `Park: ${parkingSpot.savedAt} · Konumu aç`
+        : 'Önce Park Ettim ile kaydet',
+      gradientClass:
+        'from-green-950/50 via-[#121D15] to-[#11141A] dark:from-[#183C22]/80 dark:via-[#132018] dark:to-[#11141A]',
+      iconBgClass: 'bg-green-600/30 text-green-300 border-green-500/30',
+      icon: <MapPin className="h-5 w-5" />,
+      onClick: handleWhereIsMyCar,
+    },
+    {
+      id: 'whatsapp',
+      title: 'WhatsApp',
+      subtitle: 'Mesaj ve hızlı arama',
+      gradientClass:
+        'from-teal-950/50 via-[#121C1B] to-[#11141A] dark:from-[#163932]/75 dark:via-[#131E1C] dark:to-[#11141A]',
+      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      icon: <MessageCircle className="h-5 w-5" />,
+      onClick: () => launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/'),
+    },
+    {
+      id: 'apps-hub',
+      title: 'Uygulamalar',
+      subtitle: 'Sosyal medya & Web',
+      gradientClass:
+        'from-indigo-950/50 via-[#161522] to-[#11141A] dark:from-[#262148]/80 dark:via-[#181726] dark:to-[#11141A]',
+      iconBgClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/30',
+      icon: <Grid2x2 className="h-5 w-5" />,
+      onClick: () => onNavigate('apps'),
+    },
+  ];
+
+  const userPhoneCards: LauncherCard[] = customShortcuts.map((sc) => ({
+    id: sc.id,
+    title: sc.name,
+    subtitle: sc.subtitle || 'Telefon Uygulaması',
+    gradientClass:
+      'from-slate-800/50 via-[#151822] to-[#11141A] dark:from-[#202636]/80 dark:via-[#151923] dark:to-[#11141A]',
+    iconBgClass: 'bg-white/10 text-white border-white/15',
+    icon: sc.iconDataUrl ? (
+      <img
+        src={sc.iconDataUrl}
+        alt={sc.name}
+        referrerPolicy="no-referrer"
+        className="h-6 w-6 rounded-lg object-cover"
+      />
+    ) : (
+      <Globe className="h-5 w-5" />
+    ),
+    onClick: () => launchPhonePackageOrUrl(sc.packageName, sc.url),
+  }));
+
+  const allCards = [...cards, ...userPhoneCards];
 
   return (
-    <div className="space-y-6">
-      {/* OEM Hero Split */}
-      <div className="grid items-stretch gap-6 lg:grid-cols-12">
-        <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-[#0D1119] text-white dark:border-white/10 lg:col-span-8">
-          <div className="relative min-h-[290px] w-full sm:min-h-[340px] lg:h-full">
-            {!heroImgBroken && (
-              <img
-                src="/src/assets/images/cockpit_hero_night_1797374135806.jpg"
-                alt="ENDCAR araç içi multimedya kokpit görünümü"
-                referrerPolicy="no-referrer"
-                onError={() => setHeroImgBroken(true)}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#090C12] via-[#090C12]/70 to-black/35" />
+    <div className="flex w-full max-w-full flex-col gap-3.5 overflow-x-hidden">
+      {/* Compact Top Bar matching Screenshot 1 */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 dark:border-white/8 dark:bg-[#11151E] sm:px-4">
+        <button
+          type="button"
+          onClick={onSpeakWelcome}
+          className="min-w-0 flex-1 text-left"
+          title="Karşılama anonsunu dinle"
+        >
+          <p className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-lg">
+            {greetingLine}
+          </p>
+          <p className="truncate text-[11px] capitalize text-slate-500 dark:text-slate-400">
+            {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
+          </p>
+        </button>
 
-            <div className="relative flex h-full flex-col justify-between p-6 sm:p-8">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <img
-                    src={ENDCAR_LOGO_SRC}
-                    alt="ENDCAR logosu"
-                    referrerPolicy="no-referrer"
-                    className="h-14 w-14 shrink-0 rounded-2xl bg-white object-cover p-1 shadow-lg sm:h-16 sm:w-16"
-                  />
-                  <div>
-                    <p className="text-xs font-medium text-blue-400">
-                      ENDCAR Kokpit · Asistan Endam {voiceAlwaysOn ? 'Sürekli Açık' : 'Hazır'}
-                    </p>
-                    <h1 className="mt-1 max-w-xl text-balance text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                      {heroTitle}
-                    </h1>
-                    <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
-                      {heroSubtitle}
-                    </p>
-                  </div>
-                </div>
-                <div className="hidden text-right sm:block">
-                  <div className="font-mono-tabular text-4xl font-bold tracking-tight text-white">
-                    {timeString}
-                  </div>
-                  <p className="mt-0.5 text-xs capitalize text-slate-300">{dateString}</p>
-                </div>
-              </div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <span className="font-mono-tabular pr-1 text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+            {timeString}
+          </span>
 
-              <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('youtube')}
-                    className="inline-flex min-h-[50px] items-center gap-2.5 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 active:scale-[0.98] whitespace-nowrap"
-                  >
-                    <Youtube className="h-4 w-4" />
-                    <span>Reklamsız YouTube</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenAssistant}
-                    className="inline-flex min-h-[50px] items-center gap-2 rounded-xl border border-white/20 bg-black/55 px-4 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/75 active:scale-[0.98] whitespace-nowrap"
-                  >
-                    <Mic className={`h-4 w-4 ${isListening ? 'text-blue-400' : 'text-slate-300'}`} />
-                    <span>{isListening ? 'Endam Dinliyor' : 'Endam Asistan'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onSpeakWelcome}
-                    aria-label="Karşılamayı sesli dinle"
-                    className="flex min-h-[50px] min-w-[50px] items-center justify-center rounded-xl border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
-                  >
-                    <Volume2 className="h-4 w-4 text-blue-400" />
-                  </button>
-                </div>
+          <button
+            type="button"
+            onClick={onOpenPhoneAppPicker}
+            aria-label="Telefondan uygulama ekle"
+            title="Telefondan Uygulama Ekle"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
+          >
+            <Smartphone className="h-4 w-4" />
+          </button>
 
-                <div className="sm:hidden">
-                  <div className="font-mono-tabular text-2xl font-bold text-white">{timeString}</div>
-                  <p className="text-[11px] capitalize text-slate-300">{dateString}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            aria-label="Ayarlar"
+            title="Ayarlar"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
 
-        {/* Right Companion Card: Radio Console + Parking Status */}
-        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620] lg:col-span-4">
-          <div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {currentStation ? 'Aktif Ses Yayını' : 'Hızlı Radyo Başlat'}
-            </p>
-            <h2 className="mt-1 truncate text-xl font-bold text-slate-900 dark:text-white">
-              {currentStation ? currentStation.name : radioStations[0]?.name || 'TRT FM'}
-            </h2>
-            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-              {currentStation
-                ? `${currentStation.genre} · ${isRadioPlaying ? 'Çalıyor' : 'Duraklatıldı'}`
-                : 'Kesintisiz internet radyosu ve 5-bant ekolayzer'}
-            </p>
-
-            <div className="mt-4 flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentStation) {
-                    onToggleRadioPlay();
-                  } else if (radioStations[0]) {
-                    onQuickPlayRadio(radioStations[0]);
-                  }
-                }}
-                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700"
-              >
-                {isRadioPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
-                ) : (
-                  <Play className="h-4 w-4 fill-current" />
-                )}
-                <span>{isRadioPlaying ? 'Duraklat' : 'Radyoyu Çal'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('settings')}
-                aria-label="Ekolayzer ve Ayarlar"
-                className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
-            <button
-              type="button"
-              onClick={() => onNavigate('maps')}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 text-left transition-colors hover:bg-slate-100 dark:bg-[#090C12] dark:hover:bg-white/8"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600/15 text-blue-500">
-                  <ParkingSquare className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
-                    {parkingSpot ? `Park Yeri Kayıtlı · ${parkingSpot.savedAt}` : 'Park Yeri İşaretle'}
-                  </p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    {parkingSpot
-                      ? `${parkingSpot.floor ? parkingSpot.floor + ' · ' : ''}${parkingSpot.note}`
-                      : 'Harita ve GPS üzerinden aracınızı işaretleyin'}
-                  </p>
-                </div>
-              </div>
-              <MapPin className="h-4 w-4 shrink-0 text-blue-500" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenAssistant}
+            aria-label="Endam Sesli Asistan"
+            title={voiceAlwaysOn ? 'Endam Sürekli Açık' : 'Endam Sesli Asistan'}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all ${
+              isListening
+                ? 'border-amber-400 bg-amber-500 text-white shadow-md shadow-amber-500/30'
+                : voiceAlwaysOn
+                  ? 'border-amber-400/70 bg-amber-500/20 text-amber-300'
+                  : 'border-amber-500/45 bg-amber-500/12 text-amber-500 dark:text-amber-300'
+            }`}
+          >
+            <Mic className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {/* OEM 8-Tile Quick Menu Launcher ("Menülere kolay ulaşım") */}
-      <section aria-label="Hızlı Menü Erişimi">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {[
-            {
-              label: 'YouTube',
-              sub: 'Reklamsız',
-              icon: Youtube,
-              color: 'text-red-500',
-              onClick: () => onNavigate('youtube'),
-            },
-            {
-              label: 'YT Müzik',
-              sub: 'Mix & Şarkı',
-              icon: Music2,
-              color: 'text-rose-500',
-              onClick: () => onNavigate('ytmusic'),
-            },
-            {
-              label: 'Canlı TV',
-              sub: 'HD IPTV',
-              icon: Tv,
-              color: 'text-blue-500',
-              onClick: () => onNavigate('tv'),
-            },
-            {
-              label: 'Radyo',
-              sub: 'Online FM',
-              icon: RadioIcon,
-              color: 'text-sky-500',
-              onClick: () => onNavigate('radio'),
-            },
-            {
-              label: 'Harita & Park',
-              sub: 'GPS Konum',
-              icon: MapPin,
-              color: 'text-emerald-500',
-              onClick: () => onNavigate('maps'),
-            },
-            {
-              label: 'WhatsApp',
-              sub: 'Hızlı Mesaj',
-              icon: MessageCircle,
-              color: 'text-green-500',
-              onClick: () => launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/'),
-            },
-            {
-              label: 'Uygulamalar',
-              sub: 'Telefon & Sosyal',
-              icon: Grid2x2,
-              color: 'text-indigo-500',
-              onClick: () => onNavigate('apps'),
-            },
-            {
-              label: 'Ayarlar',
-              sub: 'EQ & Asistan',
-              icon: Settings,
-              color: 'text-slate-400',
-              onClick: () => onNavigate('settings'),
-            },
-          ].map((tile) => {
-            const Icon = tile.icon;
-            return (
-              <button
-                key={tile.label}
-                type="button"
-                onClick={tile.onClick}
-                className="flex min-h-[96px] flex-col items-start justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition-all hover:border-blue-500/45 active:scale-[0.98] dark:border-white/10 dark:bg-[#111620] dark:hover:border-blue-500/45"
+      {/* OEM Tinted Card Grid matching Screenshot 1 */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        {allCards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={card.onClick}
+            className={`group flex min-h-[122px] min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-gradient-to-b p-3.5 text-left transition-transform active:scale-[0.98] dark:border-white/10 ${card.gradientClass}`}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${card.iconBgClass}`}
               >
-                <Icon className={`h-6 w-6 ${tile.color}`} />
-                <div className="w-full min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                    {tile.label}
-                  </p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    {tile.sub}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+                {card.icon}
+              </div>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/12 bg-black/25 text-slate-300 transition-colors group-hover:text-white">
+                <ChevronRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+
+            <div className="mt-3 min-w-0 w-full">
+              <p className="truncate text-sm font-bold tracking-tight text-white sm:text-base">
+                {card.title}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-slate-300/85">
+                {card.subtitle}
+              </p>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Bottom 5-Action Quick Dock matching Screenshot 1 */}
+      <div className="grid grid-cols-5 gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onSpeakWelcome}
+          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          title="Karşılama"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+            <Home className="h-4 w-4" />
+          </span>
+          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            Kokpit
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
+          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          title="Yakın akaryakıt"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+            <Fuel className="h-4 w-4" />
+          </span>
+          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            Yakıt
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onParkHereQuick}
+          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          title="Mevcut konumu park yeri olarak kaydet"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-xs font-extrabold">
+            P
+          </span>
+          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            Park Ettim
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleWhereIsMyCar}
+          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
+          title="Kayıtlı park konumunu haritada aç"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
+            <MapPin className="h-4 w-4" />
+          </span>
+          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            Arabam
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenAssistant}
+          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
+          title="Endam Asistan"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
+            <Mic className="h-4 w-4" />
+          </span>
+          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            Endam
+          </span>
+        </button>
+      </div>
+
+      {/* Bottom Pill Bar matching Screenshot 1 */}
+      <div className="flex items-center gap-2.5">
+        <div className="flex min-h-[46px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 dark:border-white/12 dark:bg-[#12161F]">
+          <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+            Ana ekran
+          </span>
+          <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {mapSubtitle} · {customShortcuts.length} özel uygulama
+          </span>
         </div>
-      </section>
-
-      {/* Quick Access Strip: Channels, Radio & YouTube */}
-      <div className="grid gap-6 md:grid-cols-3">
-        {/* Quick TV */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {favoriteTvIds.length > 0 ? 'Favori TV Kanalları' : 'Hızlı Canlı TV'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('tv')}
-              className="text-xs font-medium text-blue-500 hover:text-blue-400"
-            >
-              Tümü
-            </button>
-          </div>
-          <div className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
-            {quickTvList.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => onQuickPlayTv(ch)}
-                className="flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-blue-500"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 font-mono-tabular text-[11px] font-bold text-slate-700 dark:bg-white/8 dark:text-slate-200">
-                    {ch.shortCode}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {ch.name}
-                    </p>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{ch.category}</p>
-                  </div>
-                </div>
-                <Play className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Quick Radio */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {favoriteRadioIds.length > 0 ? 'Favori Radyolar' : 'Popüler Radyolar'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('radio')}
-              className="text-xs font-medium text-blue-500 hover:text-blue-400"
-            >
-              Tümü
-            </button>
-          </div>
-          <div className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
-            {quickRadioList.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => onQuickPlayRadio(st)}
-                className="flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-blue-500"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {st.name}
-                  </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {st.genre}
-                    {st.bitrate ? ` · ${st.bitrate} kbps` : ''}
-                  </p>
-                </div>
-                <Play className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Quick YouTube */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              YouTube Tam Ekran
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('youtube')}
-              className="text-xs font-medium text-blue-500 hover:text-blue-400"
-            >
-              Tümü
-            </button>
-          </div>
-          <div className="mt-3 divide-y divide-slate-100 dark:divide-white/5">
-            {youtubeItems.slice(0, 4).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onQuickPlayYoutube(item)}
-                className="flex min-h-[54px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-blue-500"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {item.title}
-                  </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {item.channel} · {item.duration}
-                  </p>
-                </div>
-                <Play className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-            ))}
-          </div>
-        </section>
+        <button
+          type="button"
+          onClick={onOpenPhoneAppPicker}
+          aria-label="Telefondan Uygulama Ekle"
+          title="Telefondan Uygulama Ekle"
+          className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#12161F] dark:text-white"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
       </div>
     </div>
   );

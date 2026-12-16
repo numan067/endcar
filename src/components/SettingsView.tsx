@@ -1,41 +1,75 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   Check,
+  ChevronRight,
   Columns2,
+  Compass,
   Eye,
+  Home,
+  LayoutGrid,
+  MapPin,
   Maximize2,
   Mic,
   Moon,
+  MoreHorizontal,
+  Navigation,
   RotateCcw,
+  Settings,
   ShieldCheck,
   Sliders,
+  Smartphone,
   Sun,
-  User,
+  Trash2,
   Volume2,
+  Wrench,
+  Youtube,
   Zap,
 } from 'lucide-react';
 import { EQUALIZER_BANDS_META, EQUALIZER_PRESETS } from '../data/defaults';
-import type { DriverProfile, EndcarSettings, ScreenMode, UiScale } from '../types/endcar';
+import type {
+  AppShortcut,
+  DriverProfile,
+  EndcarSettings,
+  ScreenMode,
+  UiScale,
+} from '../types/endcar';
 import { ENDCAR_LOGO_SRC, PWAInstallButton } from './PWAInstallButton';
+
+export type SettingsCategory =
+  | 'root'
+  | 'appearance'
+  | 'maps'
+  | 'assistant'
+  | 'audio'
+  | 'home'
+  | 'youtube'
+  | 'system'
+  | 'repair';
 
 interface SettingsViewProps {
   settings: EndcarSettings;
   profile: DriverProfile;
   gains: [number, number, number, number, number];
   wakeLockActive: boolean;
+  customShortcuts: AppShortcut[];
+  activeCategory: SettingsCategory;
+  onChangeCategory: (cat: SettingsCategory) => void;
   onUpdateSettings: (patch: Partial<EndcarSettings>) => void;
   onUpdateProfile: (patch: Partial<DriverProfile>) => void;
   onSpeakWelcome: () => void;
   onBandGainChange: (index: number, gain: number) => void;
   onApplyPreset: (gains: [number, number, number, number, number]) => void;
+  onOpenPhoneAppPicker: () => void;
+  onRemoveShortcut: (id: string) => void;
   onResetAll: () => void;
 }
 
 const SCALES: Array<{ value: UiScale; label: string }> = [
-  { value: 0.9, label: '%90 Küçük' },
-  { value: 1, label: '%100 Standart' },
-  { value: 1.1, label: '%110 Geniş' },
-  { value: 1.2, label: '%120 Büyük Ekran' },
+  { value: 0.9, label: '%90' },
+  { value: 1, label: '%100' },
+  { value: 1.1, label: '%110' },
+  { value: 1.2, label: '%120' },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -43,11 +77,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   profile,
   gains,
   wakeLockActive,
+  customShortcuts,
+  activeCategory,
+  onChangeCategory,
   onUpdateSettings,
   onUpdateProfile,
   onSpeakWelcome,
   onBandGainChange,
   onApplyPreset,
+  onOpenPhoneAppPicker,
+  onRemoveShortcut,
   onResetAll,
 }) => {
   const [nameDraft, setNameDraft] = useState(profile.driverName);
@@ -61,52 +100,315 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.setTimeout(() => setNameSaved(false), 2000);
   };
 
+  const categoryCards: Array<{
+    id: Exclude<SettingsCategory, 'root'>;
+    title: string;
+    subtitle: string;
+    gradientClass: string;
+    iconBgClass: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'appearance',
+      title: 'Görünüm',
+      subtitle: 'Tema, ölçeklendirme, ekran modu ve gece parlaklığı',
+      gradientClass:
+        'from-blue-950/55 via-[#141A24] to-[#101319] dark:from-[#1A293F]/80 dark:via-[#141A25] dark:to-[#101319]',
+      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
+      icon: <Settings className="h-5 w-5" />,
+    },
+    {
+      id: 'maps',
+      title: 'Harita ve Park',
+      subtitle: 'Google Haritalar / Yandex Haritalar ve park konumu',
+      gradientClass:
+        'from-emerald-950/55 via-[#131E1B] to-[#101319] dark:from-[#16392E]/80 dark:via-[#131E1A] dark:to-[#101319]',
+      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      icon: <MapPin className="h-5 w-5" />,
+    },
+    {
+      id: 'assistant',
+      title: 'Asistan',
+      subtitle: 'Endam sesli asistan, sürekli dinleme ve karşılama',
+      gradientClass:
+        'from-amber-950/50 via-[#1E1714] to-[#101319] dark:from-[#3D2518]/80 dark:via-[#1E1713] dark:to-[#101319]',
+      iconBgClass: 'bg-amber-600/30 text-amber-300 border-amber-500/30',
+      icon: <Mic className="h-5 w-5" />,
+    },
+    {
+      id: 'audio',
+      title: 'Ses ve video',
+      subtitle: '5-bant ekolayzer, ses profilleri ve tam ekran video',
+      gradientClass:
+        'from-indigo-950/55 via-[#181726] to-[#101319] dark:from-[#2A2648]/80 dark:via-[#191726] dark:to-[#101319]',
+      iconBgClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/30',
+      icon: <Sliders className="h-5 w-5" />,
+    },
+    {
+      id: 'home',
+      title: 'Ana ekran',
+      subtitle: 'Telefondan uygulama ekle, kısayollar ve kokpit düzeni',
+      gradientClass:
+        'from-yellow-950/45 via-[#1D1B14] to-[#101319] dark:from-[#3B3318]/80 dark:via-[#1D1A13] dark:to-[#101319]',
+      iconBgClass: 'bg-amber-500/25 text-amber-300 border-amber-500/30',
+      icon: <Home className="h-5 w-5" />,
+    },
+    {
+      id: 'youtube',
+      title: 'YouTube',
+      subtitle: 'Reklam engelleyici ve tam ekran açılış ayarları',
+      gradientClass:
+        'from-rose-950/55 via-[#201417] to-[#101319] dark:from-[#43191E]/80 dark:via-[#1F1417] dark:to-[#101319]',
+      iconBgClass: 'bg-red-600/30 text-red-400 border-red-500/30',
+      icon: <Youtube className="h-5 w-5" />,
+    },
+    {
+      id: 'system',
+      title: 'Sistem',
+      subtitle: 'Ekran kilidi, PWA kurulum ve sıfırlama',
+      gradientClass:
+        'from-slate-800/60 via-[#171A21] to-[#101319] dark:from-[#262B35]/80 dark:via-[#171A20] dark:to-[#101319]',
+      iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
+      icon: <MoreHorizontal className="h-5 w-5" />,
+    },
+    {
+      id: 'repair',
+      title: 'Onarma ekranı',
+      subtitle: 'Uygulama araçta görünmüyor ya da kurulum sorunluysa',
+      gradientClass:
+        'from-green-950/50 via-[#131D16] to-[#101319] dark:from-[#1A3923]/80 dark:via-[#131D16] dark:to-[#101319]',
+      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      icon: <Wrench className="h-5 w-5" />,
+    },
+  ];
+
+  // Root Category List matching Screenshot 2
+  if (activeCategory === 'root') {
+    return (
+      <div className="flex w-full max-w-full flex-col gap-2.5 overflow-x-hidden">
+        {categoryCards.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={() => onChangeCategory(cat.id)}
+            className={`group flex min-h-[76px] w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-gradient-to-r px-4 py-3 text-left transition-transform active:scale-[0.99] dark:border-white/10 ${cat.gradientClass}`}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${cat.iconBgClass}`}
+              >
+                {cat.icon}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-bold tracking-tight text-white">
+                  {cat.title}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-slate-300/85">
+                  {cat.subtitle}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-amber-400/80 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  const activeMeta = categoryCards.find((c) => c.id === activeCategory);
+
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left Column: Driver Profile, Endam Voice, Display & Ergonomics */}
-      <div className="space-y-6 lg:col-span-6">
-        {/* Driver & Endam Assistant Settings */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center gap-2.5">
-            <User className="h-5 w-5 text-blue-500" />
+    <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
+      {/* Sub-page Header */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-[#111620]">
+        <button
+          type="button"
+          onClick={() => onChangeCategory('root')}
+          aria-label="Ayarlar listesine dön"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/6 dark:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">
+            {activeMeta?.title}
+          </h2>
+          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+            {activeMeta?.subtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* Category 1: Görünüm */}
+      {activeCategory === 'appearance' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Sürücü Profili ve Endam Sesli Asistan
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Karşılama isminizi ve sürekli sesli dinleme modunu yönetin
-              </p>
+              <p className="text-sm font-semibold">Kokpit Teması</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Gece sürüşü veya gündüz görünümü</p>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ theme: 'dark' })}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                  settings.theme === 'dark' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" />
+                <span>Gece</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ theme: 'light' })}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                  settings.theme === 'light' ? 'bg-slate-900 text-white' : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" />
+                <span>Gündüz</span>
+              </button>
             </div>
           </div>
 
-          <form onSubmit={handleSaveName} className="mt-4 flex gap-2">
+          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">Ekran Ölçeklendirme</p>
+              <span className="font-mono-tabular text-xs font-semibold text-blue-500">
+                %{Math.round(settings.uiScale * 100)}
+              </span>
+            </div>
+            <div className="mt-2.5 grid grid-cols-4 gap-2">
+              {SCALES.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => onUpdateSettings({ uiScale: s.value })}
+                  className={`min-h-[40px] rounded-xl text-xs font-semibold ${
+                    settings.uiScale === s.value
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-700 dark:bg-white/6 dark:text-slate-300'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div>
+              <p className="text-sm font-semibold">Liste Düzeni</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Geniş veya bölünmüş görünüm</p>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+              {(
+                [
+                  { id: 'full', label: 'Geniş', icon: Maximize2 },
+                  { id: 'split', label: 'Bölünmüş', icon: Columns2 },
+                ] as Array<{ id: ScreenMode; label: string; icon: typeof Columns2 }>
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ screenMode: id })}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                    settings.screenMode === id ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Eye className="h-4 w-4 text-blue-500" />
+                <p className="text-sm font-semibold">Gece Ekran Karartıcı</p>
+              </div>
+              <span className="font-mono-tabular text-xs font-semibold">
+                %{Math.round(settings.dimmerOpacity * 100)}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={0.65}
+              step={0.05}
+              value={settings.dimmerOpacity}
+              onChange={(e) => onUpdateSettings({ dimmerOpacity: parseFloat(e.target.value) })}
+              aria-label="Gece karartma seviyesi"
+              className="endcar-slider mt-3 w-full rounded-full bg-slate-200 dark:bg-white/10"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Category 2: Harita ve Park */}
+      {activeCategory === 'maps' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <p className="text-sm font-semibold">Tercih Edilen Harita Uygulaması</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            &ldquo;Arabam Nerede&rdquo; ve yol tarifi işlemlerinde kullanılacak harita uygulaması
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ preferredMapApp: 'google' })}
+              className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold transition-colors ${
+                settings.preferredMapApp === 'google'
+                  ? 'border-blue-500 bg-blue-600/15 text-blue-500'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200'
+              }`}
+            >
+              <Navigation className="h-4 w-4" />
+              <span>Google Haritalar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ preferredMapApp: 'yandex' })}
+              className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold transition-colors ${
+                settings.preferredMapApp === 'yandex'
+                  ? 'border-red-500 bg-red-600/15 text-red-500'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200'
+              }`}
+            >
+              <Compass className="h-4 w-4" />
+              <span>Yandex Haritalar</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Category 3: Asistan (Endam) */}
+      {activeCategory === 'assistant' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <form onSubmit={handleSaveName} className="flex gap-2">
             <input
               type="text"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               placeholder="Sürücü adınız (Örn: Numan)"
-              className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
             />
             <button
               type="submit"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
             >
               {nameSaved ? <Check className="h-4 w-4" /> : null}
               <span>{nameSaved ? 'Kaydedildi' : 'Kaydet'}</span>
             </button>
           </form>
 
-          <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-4 dark:border-white/8">
-            <div className="flex items-start gap-2.5">
-              <Mic className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-              <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Endam Sesli Asistan Sürekli Açık
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  İşaretlendiğinde Endam sürüş boyunca sürekli komut dinler
-                </p>
-              </div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Endam Sürekli Açık</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Sürüş boyunca dokunmadan sesli komutları ve sohbeti dinler
+              </p>
             </div>
             <button
               type="button"
@@ -125,47 +427,156 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-100 pt-4 dark:border-white/8">
-            <div className="flex items-start gap-2.5">
-              <Volume2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-              <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Açılışta Sesli Karşılama Anonsu
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  &ldquo;... aracına hoş geldiniz. Ben asistanınız Endam.&rdquo;
-                </p>
-              </div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Açılış Karşılama Anonsu</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                &ldquo;... aracına hoş geldiniz. Ben asistanınız Endam.&rdquo;
+              </p>
             </div>
             <button
               type="button"
               onClick={onSpeakWelcome}
-              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 whitespace-nowrap"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/6 dark:text-slate-200"
             >
-              Şimdi Dinle
+              <Volume2 className="h-3.5 w-3.5 text-blue-500" />
+              <span>Dinle</span>
             </button>
           </div>
-        </section>
+        </div>
+      )}
 
-        {/* Display & AdBlock Settings */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            ENDCAR Ekran, Reklam Engelleyici ve Görünüm
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Tam ekran video, reklam filtreleme, ölçeklendirme ve gece parlaklığı
-          </p>
+      {/* Category 4: Ses ve Video (5-Bant Equalizer) */}
+      {activeCategory === 'audio' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">5-Bant Ses Ekolayzeri</p>
+            <button
+              type="button"
+              onClick={() => onApplyPreset([0, 0, 0, 0, 0])}
+              className="text-xs font-semibold text-blue-500"
+            >
+              Sıfırla
+            </button>
+          </div>
 
-          {/* YouTube AdBlock Toggle */}
-          <div className="mt-5 flex items-center justify-between gap-4 border-b border-slate-100 pb-5 dark:border-white/8">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {EQUALIZER_PRESETS.map((preset) => {
+              const isCurrent = preset.gains.every((g, i) => g === gains[i]);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onApplyPreset(preset.gains)}
+                  className={`min-h-[40px] rounded-xl px-2.5 text-xs font-semibold ${
+                    isCurrent
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-700 dark:bg-white/6 dark:text-slate-200'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-4 pt-2">
+            {EQUALIZER_BANDS_META.map((band, index) => {
+              const val = gains[index];
+              const pct = ((val + 12) / 24) * 100;
+              return (
+                <div key={band.frequency} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono-tabular font-semibold">{band.label}</span>
+                    <span className="font-mono-tabular font-semibold text-blue-500">
+                      {val > 0 ? `+${val}` : val} dB
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={1}
+                    value={val}
+                    onChange={(e) => onBandGainChange(index, Number(e.target.value))}
+                    aria-label={`${band.label} bandı`}
+                    className="endcar-slider w-full rounded-full"
+                    style={{
+                      background: `linear-gradient(to right, #2563eb 0%, #2563eb ${pct}%, rgba(148,163,184,0.22) ${pct}%, rgba(148,163,184,0.22) 100%)`,
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Category 5: Ana Ekran & Telefondan Uygulama Ekle */}
+      {activeCategory === 'home' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold">Telefondan Uygulama Ekle</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Eklediğiniz telefon uygulamaları ana kokpit sayfasında görünür
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenPhoneAppPicker}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              <Smartphone className="h-4 w-4" />
+              <span>Uygulama Seç / Ekle</span>
+            </button>
+          </div>
+
+          <div className="border-t border-slate-100 pt-3 dark:border-white/8">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Kokpite Eklenen Uygulamalar ({customShortcuts.length})
+            </p>
+            {customShortcuts.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Henüz eklenmiş özel uygulama yok.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {customShortcuts.map((sc) => (
+                  <div
+                    key={sc.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-white/8 dark:bg-[#090C12]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <LayoutGrid className="h-4 w-4 shrink-0 text-blue-500" />
+                      <span className="truncate text-sm font-semibold">{sc.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveShortcut(sc.id)}
+                      aria-label={`${sc.name} kaldır`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-red-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Category 6: YouTube */}
+      {activeCategory === 'youtube' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  YouTube Reklam Engelleyici
-                </p>
+                <p className="text-sm font-semibold">YouTube Reklam Engelleyici</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Video ve müzik oynatırken reklam ağlarını ve sponsor katmanlarını engeller
+                  Video ve müzik açarken reklamları sessizce atlar ve gizler
                 </p>
               </div>
             </div>
@@ -186,16 +597,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          {/* Auto Fullscreen Video Toggle */}
-          <div className="mt-5 flex items-center justify-between gap-4 border-b border-slate-100 pb-5 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
             <div className="flex items-start gap-2.5">
               <Maximize2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Otomatik Komple Tam Ekran Video
-                </p>
+                <p className="text-sm font-semibold">Otomatik Tam Ekran Video</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  YouTube ve Canlı TV videoları doğrudan aracın tüm ekranını kaplar
+                  Video oynatılırken araç ekranını tamamen kaplar
                 </p>
               </div>
             </div>
@@ -215,138 +623,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </button>
           </div>
+        </div>
+      )}
 
-          {/* Theme Switch */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 dark:border-white/8">
-            <div>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Kokpit Teması</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Gece sürüşünde koyu OLED veya gündüz yüksek kontrast
-              </p>
-            </div>
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({ theme: 'dark' })}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  settings.theme === 'dark'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                <Moon className="h-3.5 w-3.5" />
-                <span>Gece</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({ theme: 'light' })}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  settings.theme === 'light'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                <Sun className="h-3.5 w-3.5" />
-                <span>Gündüz</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Screen Mode (Split vs Full) */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 dark:border-white/8">
-            <div>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Liste Görünüm Düzeni</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Geniş video sahnesi veya bölünmüş kanal listesi
-              </p>
-            </div>
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
-              {(
-                [
-                  { id: 'full', label: 'Geniş Ekran', icon: Maximize2 },
-                  { id: 'split', label: 'Bölünmüş', icon: Columns2 },
-                ] as Array<{ id: ScreenMode; label: string; icon: typeof Columns2 }>
-              ).map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onUpdateSettings({ screenMode: id })}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    settings.screenMode === id
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* UI Scaling */}
-          <div className="mt-5 border-b border-slate-100 pb-5 dark:border-white/8">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Ekran Ölçeklendirme</p>
-              <span className="font-mono-tabular text-xs font-semibold text-blue-500">
-                %{Math.round(settings.uiScale * 100)}
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {SCALES.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  onClick={() => onUpdateSettings({ uiScale: s.value })}
-                  className={`min-h-[42px] rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    settings.uiScale === s.value
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Night Dimmer */}
-          <div className="mt-5 border-b border-slate-100 pb-5 dark:border-white/8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Eye className="h-4 w-4 text-blue-500" />
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Gece Ekran Karartıcı
-                </p>
-              </div>
-              <span className="font-mono-tabular text-xs font-semibold text-slate-600 dark:text-slate-300">
-                %{Math.round(settings.dimmerOpacity * 100)}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={0.65}
-              step={0.05}
-              value={settings.dimmerOpacity}
-              onChange={(e) => onUpdateSettings({ dimmerOpacity: parseFloat(e.target.value) })}
-              aria-label="Gece karartma seviyesi"
-              className="endcar-slider mt-3 w-full rounded-full bg-slate-200 dark:bg-white/10"
-            />
-          </div>
-
-          {/* Wake Lock */}
-          <div className="mt-5 flex items-center justify-between gap-4">
+      {/* Category 7: Sistem */}
+      {activeCategory === 'system' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Zap className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
               <div>
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Ekranı Açık Tut (Uyanık Kal)
-                </p>
+                <p className="text-sm font-semibold">Ekranı Açık Tut</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {wakeLockActive
-                    ? 'Etkin · Araç ekranı kendiliğinden kapanmaz'
-                    : 'Araç içi kullanımda ekran zaman aşımını engeller'}
+                  {wakeLockActive ? 'Etkin · Ekran kapanmaz' : 'Sürüş sırasında ekran kapanmasını önler'}
                 </p>
               </div>
             </div>
@@ -366,132 +655,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </button>
           </div>
-        </section>
 
-        {/* Android PWA Installation Section */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-start gap-3.5">
-            <img
-              src={ENDCAR_LOGO_SRC}
-              alt="ENDCAR logosu"
-              referrerPolicy="no-referrer"
-              className="h-14 w-14 shrink-0 rounded-2xl bg-white object-cover p-0.5 shadow-sm"
-            />
-            <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                ENDCAR’ı Android’e Kur (PWA)
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                ENDCAR’ı Android telefonunuza veya araç multimedya ekranınıza tam ekran bağımsız uygulama olarak yükleyin.
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="flex items-center gap-3">
+              <img
+                src={ENDCAR_LOGO_SRC}
+                alt="ENDCAR"
+                referrerPolicy="no-referrer"
+                className="h-10 w-10 rounded-xl bg-white object-cover p-0.5"
+              />
+              <div>
+                <p className="text-sm font-semibold">ENDCAR Web Uygulaması</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Ana ekrana PWA olarak ekle</p>
+              </div>
             </div>
+            <PWAInstallButton />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <PWAInstallButton />
+          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
             <button
               type="button"
               onClick={onResetAll}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/6"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Varsayılanlara Sıfırla</span>
+              <span>Varsayılan Ayarlara Dön</span>
             </button>
           </div>
+        </div>
+      )}
 
-          <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/8 p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-            <p className="font-semibold text-blue-600 dark:text-blue-400">
-              Android Auto Başlatıcıya Ekleme Adımları
-            </p>
-            <p className="mt-1">
-              1. Telefonda <strong>Android Auto → Sürüm</strong> bilgisine 10 kez dokunup Geliştirici Ayarları içinden <strong>Bilinmeyen Kaynaklar</strong>’ı açın.
-            </p>
-            <p className="mt-1">
-              2. Android 14+ sürümlerde başlatıcı listesinde görünmezse, indirdiğiniz <strong>ENDCAR.apk</strong> dosyasını <strong>KingInstaller</strong> (veya PC’den <code className="font-mono-tabular">adb install -i com.android.vending ENDCAR.apk</code>) ile kurun.
-            </p>
-          </div>
-        </section>
-      </div>
-
-      {/* Right Column: Full 5-Band Audio Equalizer Console */}
-      <div className="lg:col-span-6">
-        <section className="h-full rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Sliders className="h-5 w-5 text-blue-500" />
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Ses ve 5-Bant Ekolayzer
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Web Audio motoru ile anlık frekans dengesi (-12 dB / +12 dB)
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onApplyPreset([0, 0, 0, 0, 0])}
-              className="text-xs font-semibold text-blue-500 hover:text-blue-400"
-            >
-              Düzle
-            </button>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {EQUALIZER_PRESETS.map((preset) => {
-              const isCurrent = preset.gains.every((g, i) => g === gains[i]);
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onApplyPreset(preset.gains)}
-                  className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    isCurrent
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {preset.name}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-6 space-y-5">
-            {EQUALIZER_BANDS_META.map((band, index) => {
-              const val = gains[index];
-              const pct = ((val + 12) / 24) * 100;
-              return (
-                <div key={band.frequency} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
-                      {band.label}
-                    </span>
-                    <span className="font-mono-tabular font-semibold text-blue-500">
-                      {val > 0 ? `+${val}` : val} dB
-                    </span>
-                  </div>
-                  <div className="relative flex items-center">
-                    <input
-                      type="range"
-                      min={-12}
-                      max={12}
-                      step={1}
-                      value={val}
-                      onChange={(e) => onBandGainChange(index, Number(e.target.value))}
-                      aria-label={`${band.label} bandı`}
-                      className="endcar-slider relative z-10 w-full rounded-full"
-                      style={{
-                        background: `linear-gradient(to right, #2563eb 0%, #2563eb ${pct}%, rgba(148,163,184,0.22) ${pct}%, rgba(148,163,184,0.22) 100%)`,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+      {/* Category 8: Onarma ekranı */}
+      {activeCategory === 'repair' && (
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-[#111620] dark:text-slate-300">
+          <p className="text-sm font-bold text-slate-900 dark:text-white">
+            Android Auto Başlatıcı Kurulumu
+          </p>
+          <p>
+            1. Telefonda <strong>Android Auto → Sürüm</strong> satırına 10 kez dokunup Geliştirici Seçenekleri içinden <strong>Bilinmeyen Kaynaklar</strong>’ı açın.
+          </p>
+          <p>
+            2. Android 14+ cihazlarda başlatıcıda görünmezse indirdiğiniz <strong>ENDCAR.apk</strong> dosyasını <strong>KingInstaller</strong> ile yükleyin veya bilgisayardan <code className="font-mono-tabular">adb install -i com.android.vending ENDCAR.apk</code> komutunu çalıştırın.
+          </p>
+          <p>
+            3. Ardından telefonunuzda Android Auto → Başlatıcıyı Özelleştir menüsünde hem <strong>ENDCAR</strong> hem <strong>ENDCAR Tam Ekran</strong> seçeneğini işaretleyin.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

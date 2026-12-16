@@ -447,6 +447,7 @@ export const DEFAULT_SETTINGS: EndcarSettings = {
   keepScreenAwake: true,
   autoFullscreenVideo: true,
   youtubeAdBlock: true,
+  preferredMapApp: 'google',
 };
 
 export const DEFAULT_DRIVER_PROFILE: DriverProfile = {

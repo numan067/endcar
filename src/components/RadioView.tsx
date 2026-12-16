@@ -112,9 +112,9 @@ export const RadioView: React.FC<RadioViewProps> = ({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid w-full max-w-full gap-6 overflow-x-hidden lg:grid-cols-12">
       {/* Left: Now Playing Automotive Console + Integrated EQ */}
-      <div className="space-y-6 lg:col-span-5">
+      <div className="min-w-0 space-y-6 lg:col-span-5">
         <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-[#12161D] text-white dark:border-white/10">
           <div className="relative h-56 w-full overflow-hidden bg-gradient-to-br from-[#191E28] via-[#12161D] to-[#0B0D11]">
             {!dialImgBroken && (
@@ -304,8 +304,8 @@ export const RadioView: React.FC<RadioViewProps> = ({
       </div>
 
       {/* Right: Live Turkish Radio Directory */}
-      <div className="lg:col-span-7">
-        <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#13171F]">
+      <div className="min-w-0 lg:col-span-7">
+        <div className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#13171F] sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">

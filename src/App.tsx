@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Grid2x2,
   Home,
   MapPin,
-  Menu,
   Mic,
   Music2,
   Pause,
@@ -19,8 +19,6 @@ import {
   DEFAULT_DRIVER_PROFILE,
   DEFAULT_SETTINGS,
   DEFAULT_TV_CHANNELS,
-  DEFAULT_YOUTUBE_ITEMS,
-  DEFAULT_YTMUSIC_ITEMS,
   FALLBACK_RADIO_STATIONS,
 } from './data/defaults';
 import { useAudioEngine } from './hooks/useAudioEngine';
@@ -30,32 +28,37 @@ import { CockpitHomeView } from './components/CockpitHomeView';
 import { EndamAssistantModal } from './components/EndamAssistantModal';
 import { LiveTvView } from './components/LiveTvView';
 import { MapParkingView } from './components/MapParkingView';
-import { ENDCAR_LOGO_SRC, OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/PWAInstallButton';
+import { PhoneAppPickerModal } from './components/PhoneAppPickerModal';
 import { RadioView } from './components/RadioView';
-import { SettingsView } from './components/SettingsView';
+import { SettingsCategory, SettingsView } from './components/SettingsView';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
 import { YouTubeView } from './components/YouTubeView';
 import type {
   AppShortcut,
+  AssistantTurn,
   DriverProfile,
   EndcarSettings,
   EndcarTab,
   ParkingSpot,
   RadioStation,
   TvChannel,
-  YouTubeItem,
 } from './types/endcar';
-import { isAndroidApkBridgeAvailable, launchPhonePackageOrUrl, speakTurkish } from './utils/nativeBridge';
+import {
+  closeNativeFullWebPage,
+  isAndroidApkBridgeAvailable,
+  launchPhonePackageOrUrl,
+  openMapNavigation,
+  speakTurkish,
+} from './utils/nativeBridge';
 import { buildWelcomeGreeting } from './utils/turkish';
 
 const STORAGE_KEYS = {
-  settings: 'endcar_settings_v3',
+  settings: 'endcar_settings_v4',
   profile: 'endcar_driver_profile_v1',
   parking: 'endcar_parking_spot_v1',
   customTv: 'endcar_custom_tv_v1',
   favTv: 'endcar_fav_tv_v1',
-  customYt: 'endcar_custom_yt_v1',
-  favYt: 'endcar_fav_yt_v1',
   customRadio: 'endcar_custom_radio_v1',
   favRadio: 'endcar_fav_radio_v1',
   customApps: 'endcar_custom_apps_v1',
@@ -86,10 +89,22 @@ function parseHashTab(): EndcarTab {
   return 'cockpit';
 }
 
+const TAB_LABELS: Record<EndcarTab, string> = {
+  cockpit: 'Ana ekran',
+  youtube: 'YouTube',
+  ytmusic: 'YT Müzik',
+  tv: 'Canlı TV',
+  radio: 'Radyo',
+  maps: 'Harita ve Park',
+  apps: 'Uygulamalar',
+  settings: 'Ayarlar',
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<EndcarTab>(parseHashTab);
+  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('root');
   const [assistantModalOpen, setAssistantModalOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [phonePickerOpen, setPhonePickerOpen] = useState(false);
   const [welcomeBanner, setWelcomeBanner] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,7 +113,6 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Persisted Settings & Driver Profile
   const [settings, setSettings] = useState<EndcarSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...readStorage<Partial<EndcarSettings>>(STORAGE_KEYS.settings, {}),
@@ -113,19 +127,11 @@ export default function App() {
     readStorage<ParkingSpot | null>(STORAGE_KEYS.parking, null)
   );
 
-  // Persisted Media & Favorites
   const [customTvChannels, setCustomTvChannels] = useState<TvChannel[]>(() =>
     readStorage<TvChannel[]>(STORAGE_KEYS.customTv, [])
   );
   const [favoriteTvIds, setFavoriteTvIds] = useState<string[]>(() =>
     readStorage<string[]>(STORAGE_KEYS.favTv, ['trt-1', 'trt-haber'])
-  );
-
-  const [customYtItems, setCustomYtItems] = useState<YouTubeItem[]>(() =>
-    readStorage<YouTubeItem[]>(STORAGE_KEYS.customYt, [])
-  );
-  const [favoriteYtIds, setFavoriteYtIds] = useState<string[]>(() =>
-    readStorage<string[]>(STORAGE_KEYS.favYt, [])
   );
 
   const [directoryStations, setDirectoryStations] = useState<RadioStation[]>(FALLBACK_RADIO_STATIONS);
@@ -142,17 +148,13 @@ export default function App() {
   );
 
   const allTvChannels = [...customTvChannels, ...DEFAULT_TV_CHANNELS];
-  const allYtItems = [...customYtItems, ...DEFAULT_YOUTUBE_ITEMS];
-  const allYtMusicItems = [...customYtItems.filter((i) => i.category === 'Müzik'), ...DEFAULT_YTMUSIC_ITEMS];
   const allRadioStations = [...customRadioStations, ...directoryStations];
   const allShortcuts = [...DEFAULT_APP_SHORTCUTS, ...customShortcuts];
 
   const [activeTvChannel, setActiveTvChannel] = useState<TvChannel>(allTvChannels[0]);
-  const [activeYoutubeItem, setActiveYoutubeItem] = useState<YouTubeItem>(allYtItems[0]);
-  const [activeYtMusicItem, setActiveYtMusicItem] = useState<YouTubeItem>(allYtMusicItems[0]);
-
   const audio = useAudioEngine();
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  const assistantHistoryRef = useRef<AssistantTurn[]>([]);
 
   const updateProfile = useCallback((patch: Partial<DriverProfile>) => {
     setProfile((prev) => {
@@ -184,19 +186,22 @@ export default function App() {
     }
   }, []);
 
+  const showToast = useCallback((msg: string) => {
+    setWelcomeBanner(msg);
+    window.setTimeout(() => {
+      setWelcomeBanner((curr) => (curr === msg ? null : curr));
+    }, 6000);
+  }, []);
+
   const speakGreetingAnnouncement = useCallback(
     (nameOverride?: string) => {
       const msg = buildWelcomeGreeting(nameOverride ?? profile.driverName);
-      setWelcomeBanner(msg);
+      showToast(msg);
       speakTurkish(msg);
-      window.setTimeout(() => {
-        setWelcomeBanner((curr) => (curr === msg ? null : curr));
-      }, 6500);
     },
-    [profile.driverName]
+    [profile.driverName, showToast]
   );
 
-  // Auto-greet returning driver when APK native TTS is available
   useEffect(() => {
     if (profile.hasCompletedWelcome && profile.voiceAutoGreet && isAndroidApkBridgeAvailable()) {
       const timer = window.setTimeout(() => {
@@ -208,45 +213,157 @@ export default function App() {
 
   const navigateTo = useCallback(
     (tab: EndcarTab) => {
+      closeNativeFullWebPage();
       if ((tab === 'tv' || tab === 'youtube' || tab === 'ytmusic') && audio.isPlaying) {
         audio.stop();
       }
+      if (tab === 'settings') {
+        setSettingsCategory('root');
+      }
       setActiveTab(tab);
-      setMobileMenuOpen(false);
     },
     [audio]
   );
 
-  // Voice Command Handler for Endam
+  const handleParkHereQuick = useCallback(() => {
+    const saveFallbackOrGps = (lat: number, lng: number, acc?: number) => {
+      const nowLabel = new Date().toLocaleTimeString('tr-TR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      saveParkingSpot({
+        lat,
+        lng,
+        savedAt: nowLabel,
+        note: 'Park Ettim ile kaydedildi',
+        accuracy: acc,
+      });
+      const msg = `Park konumunuz saat ${nowLabel} itibarıyla kaydedildi.`;
+      showToast(msg);
+      speakTurkish(msg);
+    };
+
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => saveFallbackOrGps(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy)),
+        () => navigateTo('maps'),
+        { enableHighAccuracy: true, timeout: 7000 }
+      );
+    } else {
+      navigateTo('maps');
+    }
+  }, [navigateTo, saveParkingSpot, showToast]);
+
+  const executeAssistantAction = useCallback(
+    (action: string, query?: string): string | null => {
+      switch (action) {
+        case 'youtube':
+          navigateTo('youtube');
+          return null;
+        case 'ytmusic':
+          navigateTo('ytmusic');
+          return null;
+        case 'tv': {
+          if (query) {
+            const matched = allTvChannels.find((c) =>
+              c.name.toLocaleLowerCase('tr-TR').includes(query.toLocaleLowerCase('tr-TR'))
+            );
+            if (matched) setActiveTvChannel(matched);
+          }
+          navigateTo('tv');
+          return null;
+        }
+        case 'radio': {
+          const matched = query
+            ? allRadioStations.find((r) =>
+                r.name.toLocaleLowerCase('tr-TR').includes(query.toLocaleLowerCase('tr-TR'))
+              )
+            : allRadioStations[0];
+          if (matched) audio.playStation(matched);
+          navigateTo('radio');
+          return null;
+        }
+        case 'park_here':
+          handleParkHereQuick();
+          navigateTo('maps');
+          return null;
+        case 'where_is_car':
+          if (parkingSpot) {
+            openMapNavigation(settings.preferredMapApp, parkingSpot.lat, parkingSpot.lng, 'walking');
+          } else {
+            navigateTo('maps');
+          }
+          return null;
+        case 'maps':
+          navigateTo('maps');
+          return null;
+        case 'whatsapp':
+          launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/');
+          return null;
+        case 'apps':
+          navigateTo('apps');
+          return null;
+        case 'settings':
+          navigateTo('settings');
+          return null;
+        case 'cockpit':
+          navigateTo('cockpit');
+          return null;
+        case 'dark_mode':
+          setSettings((p) => ({ ...p, theme: 'dark' }));
+          return null;
+        case 'light_mode':
+          setSettings((p) => ({ ...p, theme: 'light' }));
+          return null;
+        default:
+          return null;
+      }
+    },
+    [allRadioStations, allTvChannels, audio, handleParkHereQuick, navigateTo, parkingSpot, settings.preferredMapApp]
+  );
+
+  // Hybrid Endam Voice Handler: Instant offline commands + Fluent Gemini Conversational AI
   const handleVoiceCommand = useCallback(
-    (cmdRaw: string): string | null => {
+    async (cmdRaw: string): Promise<string | null> => {
       const cmd = cmdRaw.toLocaleLowerCase('tr-TR').trim();
       if (!cmd) return null;
 
-      if (cmd.includes('youtube müzik') || cmd.includes('youtube music') || cmd.includes('müzik aç')) {
+      // Fast deterministic local intents for instant response & offline APK use
+      if (cmd.includes('park ettim') || cmd.includes('park yeri') || cmd.includes('burayı işaretle')) {
+        handleParkHereQuick();
+        navigateTo('maps');
+        return 'Park yeriniz kaydediliyor ve harita açılıyor.';
+      }
+      if (cmd.includes('arabam nerede') || cmd.includes('aracım nerede')) {
+        if (parkingSpot) {
+          openMapNavigation(settings.preferredMapApp, parkingSpot.lat, parkingSpot.lng, 'walking');
+          return `Kayıtlı park konumunuz ${settings.preferredMapApp === 'yandex' ? 'Yandex Haritalar' : 'Google Haritalar'} üzerinde açılıyor.`;
+        }
+        navigateTo('maps');
+        return 'Henüz kayıtlı park konumu yok. Park ettiğinizde Park Ettim diyebilirsiniz.';
+      }
+      if (cmd.includes('uygulama ekle') || cmd.includes('telefondan uygulama')) {
+        setPhonePickerOpen(true);
+        return 'Telefondan uygulama ekleme ekranı açılıyor.';
+      }
+      if (cmd === 'youtube' || cmd === 'youtube aç') {
+        navigateTo('youtube');
+        return 'YouTube açılıyor.';
+      }
+      if (cmd === 'yt müzik' || cmd === 'youtube müzik' || cmd === 'youtube müzik aç') {
         navigateTo('ytmusic');
         return 'YouTube Müzik açılıyor.';
       }
-      if (cmd.includes('youtube')) {
-        navigateTo('youtube');
-        return 'Reklamsız YouTube açılıyor.';
+      if (cmd === 'radyo kapat' || cmd === 'radyoyu durdur' || cmd === 'müziği durdur') {
+        audio.stop();
+        return 'Radyo durduruldu.';
       }
-      if (cmd.includes('canlı tv') || cmd.includes('televizyon') || cmd === 'tv aç') {
-        navigateTo('tv');
-        return 'Canlı TV açılıyor.';
-      }
-      const matchedTv = allTvChannels.find((c) =>
-        cmd.includes(c.name.toLocaleLowerCase('tr-TR'))
-      );
+      const matchedTv = allTvChannels.find((c) => cmd.includes(c.name.toLocaleLowerCase('tr-TR')));
       if (matchedTv) {
         if (audio.isPlaying) audio.stop();
         setActiveTvChannel(matchedTv);
         navigateTo('tv');
-        return `${matchedTv.name} canlı yayını açılıyor.`;
-      }
-      if (cmd.includes('radyo kapat') || cmd.includes('radyoyu durdur') || cmd.includes('müziği durdur')) {
-        audio.stop();
-        return 'Radyo durduruldu.';
+        return `${matchedTv.name} açılıyor.`;
       }
       const matchedRadio = allRadioStations.find((r) =>
         cmd.includes(r.name.toLocaleLowerCase('tr-TR'))
@@ -256,74 +373,88 @@ export default function App() {
         navigateTo('radio');
         return `${matchedRadio.name} çalınıyor.`;
       }
+      if (cmd === 'kokpit' || cmd === 'ana ekran' || cmd === 'ana ekrana dön') {
+        navigateTo('cockpit');
+        return 'Ana kokpit ekranına dönülüyor.';
+      }
+
+      // Fluent Conversational Gemini Assistant via server.ts /api/assistant
+      try {
+        const res = await fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: cmdRaw,
+            driverName: profile.driverName,
+            hasParkingSpot: Boolean(parkingSpot),
+            preferredMapApp: settings.preferredMapApp,
+            history: assistantHistoryRef.current.slice(-6),
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            reply?: string;
+            action?: string;
+            query?: string;
+          };
+          if (data.action && data.action !== 'none') {
+            executeAssistantAction(data.action, data.query);
+          }
+          if (data.reply) {
+            return data.reply;
+          }
+        }
+      } catch {
+        // Offline / APK fallback continues below
+      }
+
+      // Clean offline Turkish fallback
+      if (cmd.includes('youtube müzik') || cmd.includes('müzik')) {
+        navigateTo('ytmusic');
+        return 'YouTube Müzik açılıyor.';
+      }
+      if (cmd.includes('youtube')) {
+        navigateTo('youtube');
+        return 'YouTube açılıyor.';
+      }
+      if (cmd.includes('canlı tv') || cmd.includes('televizyon') || cmd.includes('tv')) {
+        navigateTo('tv');
+        return 'Canlı TV açılıyor.';
+      }
       if (cmd.includes('radyo')) {
-        if (allRadioStations[0] && !audio.isPlaying) {
-          audio.playStation(allRadioStations[0]);
-        }
+        if (allRadioStations[0] && !audio.isPlaying) audio.playStation(allRadioStations[0]);
         navigateTo('radio');
-        return 'Online radyo açılıyor.';
+        return 'Radyo açılıyor.';
       }
-      if (cmd.includes('park yeri') || cmd.includes('park et') || cmd.includes('burayı işaretle')) {
+      if (cmd.includes('harita') || cmd.includes('navigasyon')) {
         navigateTo('maps');
-        if ('geolocation' in navigator) {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => {
-              const nowLabel = new Date().toLocaleTimeString('tr-TR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-              saveParkingSpot({
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude,
-                savedAt: nowLabel,
-                note: 'Endam sesli komutuyla işaretlendi',
-                accuracy: Math.round(pos.coords.accuracy),
-              });
-            },
-            () => {}
-          );
-        }
-        return 'Harita açıldı, park yeriniz işaretleniyor.';
-      }
-      if (cmd.includes('aracım nerede') || cmd.includes('harita') || cmd.includes('navigasyon')) {
-        navigateTo('maps');
-        return 'Harita ve park konumu açılıyor.';
+        return 'Harita açılıyor.';
       }
       if (cmd.includes('whatsapp')) {
         launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/');
         return 'WhatsApp açılıyor.';
       }
-      if (cmd.includes('instagram')) {
-        launchPhonePackageOrUrl('com.instagram.android', 'https://www.instagram.com');
-        return 'Instagram açılıyor.';
-      }
-      if (cmd.includes('uygulama') || cmd.includes('sosyal')) {
-        navigateTo('apps');
-        return 'Uygulamalar ekranı açılıyor.';
-      }
-      if (cmd.includes('ayarlar') || cmd.includes('ekolayzer')) {
+      if (cmd.includes('ayar')) {
         navigateTo('settings');
-        return 'Ayarlar ve ekolayzer açılıyor.';
-      }
-      if (cmd.includes('kokpit') || cmd.includes('ana ekran')) {
-        navigateTo('cockpit');
-        return 'Ana kokpit ekranına dönülüyor.';
-      }
-      if (cmd.includes('gece modu') || cmd.includes('karanlık')) {
-        setSettings((p) => ({ ...p, theme: 'dark' }));
-        return 'Gece modu etkinleştirildi.';
-      }
-      if (cmd.includes('gündüz modu') || cmd.includes('aydınlık')) {
-        setSettings((p) => ({ ...p, theme: 'light' }));
-        return 'Gündüz modu etkinleştirildi.';
+        return 'Ayarlar açılıyor.';
       }
       if (cmd.includes('merhaba') || cmd.includes('selam') || cmd.includes('nasılsın')) {
         return buildWelcomeGreeting(profile.driverName);
       }
 
-      return `"${cmdRaw}" komutu alındı. YouTube, Canlı TV, Radyo, Harita veya Park Yeri diyebilirsiniz.`;
+      return 'Sizi anladım. YouTube, Harita, Park Ettim, Arabam Nerede, Canlı TV veya Radyo komutlarını verebilirsiniz.';
     },
-    [allRadioStations, allTvChannels, audio, navigateTo, profile.driverName, saveParkingSpot]
+    [
+      allRadioStations,
+      allTvChannels,
+      audio,
+      executeAssistantAction,
+      handleParkHereQuick,
+      navigateTo,
+      parkingSpot,
+      profile.driverName,
+      settings.preferredMapApp,
+    ]
   );
 
   const voice = useVoiceAssistant({
@@ -332,7 +463,10 @@ export default function App() {
     onCommand: handleVoiceCommand,
   });
 
-  // Sync theme (.dark) and UI font scaling on <html>
+  useEffect(() => {
+    assistantHistoryRef.current = voice.history;
+  }, [voice.history]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === 'dark') {
@@ -350,7 +484,6 @@ export default function App() {
     }
   }, [settings]);
 
-  // Screen Wake Lock API so car screen stays awake
   useEffect(() => {
     let sentinel: { release: () => Promise<void> } | null = null;
     let cancelled = false;
@@ -373,7 +506,6 @@ export default function App() {
     };
 
     acquire();
-
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && settings.keepScreenAwake) {
         acquire();
@@ -388,7 +520,6 @@ export default function App() {
     };
   }, [settings.keepScreenAwake]);
 
-  // Fetch live Turkish online radio stations from Radio Browser API
   const fetchTurkishRadios = useCallback(async () => {
     setLoadingRadioDir(true);
     try {
@@ -445,7 +576,7 @@ export default function App() {
         setDirectoryStations(merged);
       }
     } catch {
-      // Keep curated verified fallback stations seamlessly
+      // Fallback intact
     } finally {
       setLoadingRadioDir(false);
     }
@@ -500,33 +631,6 @@ export default function App() {
     });
     if (activeTvChannel.id === id) {
       setActiveTvChannel(DEFAULT_TV_CHANNELS[0]);
-    }
-  };
-
-  const handleAddYtItem = (item: YouTubeItem) => {
-    setCustomYtItems((prev) => {
-      const next = [item, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEYS.customYt, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
-
-  const handleRemoveYtItem = (id: string) => {
-    setCustomYtItems((prev) => {
-      const next = prev.filter((i) => i.id !== id);
-      try {
-        localStorage.setItem(STORAGE_KEYS.customYt, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-    if (activeYoutubeItem.id === id) {
-      setActiveYoutubeItem(DEFAULT_YOUTUBE_ITEMS[0]);
     }
   };
 
@@ -588,25 +692,13 @@ export default function App() {
     }
   };
 
-  const handleSelectTvAndGo = (channel: TvChannel) => {
-    if (audio.isPlaying) audio.stop();
-    setActiveTvChannel(channel);
-    setActiveTab('tv');
+  const handleBackAction = () => {
+    if (activeTab === 'settings' && settingsCategory !== 'root') {
+      setSettingsCategory('root');
+      return;
+    }
+    navigateTo('cockpit');
   };
-
-  const handleSelectYoutubeAndGo = (item: YouTubeItem) => {
-    if (audio.isPlaying) audio.stop();
-    setActiveYoutubeItem(item);
-    setActiveTab('youtube');
-  };
-
-  const desktopNavLinks: Array<{ id: EndcarTab; label: string }> = [
-    { id: 'youtube', label: 'YouTube' },
-    { id: 'tv', label: 'Canlı TV' },
-    { id: 'radio', label: 'Radyo' },
-    { id: 'maps', label: 'Harita' },
-    { id: 'apps', label: 'Uygulamalar' },
-  ];
 
   const oemRailItems: Array<{ id: EndcarTab; label: string; icon: typeof Home }> = [
     { id: 'cockpit', label: 'Kokpit', icon: Home },
@@ -619,15 +711,10 @@ export default function App() {
     { id: 'settings', label: 'Ayarlar', icon: Settings },
   ];
 
-  const mobileTabs: Array<{ id: EndcarTab; label: string; icon: typeof Home }> = [
-    { id: 'cockpit', label: 'Kokpit', icon: Home },
-    { id: 'youtube', label: 'YouTube', icon: Youtube },
-    { id: 'maps', label: 'Harita', icon: MapPin },
-    { id: 'radio', label: 'Radyo', icon: RadioIcon },
-  ];
+  const isCockpit = activeTab === 'cockpit';
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-slate-900 transition-colors dark:bg-[#090C12] dark:text-slate-100">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F4F6F9] text-slate-900 transition-colors dark:bg-[#090C12] dark:text-slate-100">
       {/* First-Launch Welcome Overlay */}
       {!profile.hasCompletedWelcome && (
         <WelcomeOverlay
@@ -644,7 +731,7 @@ export default function App() {
         />
       )}
 
-      {/* Night Driving Eye-Comfort Dimmer Overlay */}
+      {/* Night Driving Dimmer */}
       {settings.dimmerOpacity > 0 && (
         <div
           aria-hidden="true"
@@ -653,71 +740,11 @@ export default function App() {
         />
       )}
 
-      {/* Clean 3-Zone Top Bar */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#090C12]/95 md:sticky md:top-0 md:z-30">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-8 px-4 sm:px-6">
-          {/* Zone 1: Single-line ENDCAR Brand Wordmark */}
-          <button
-            type="button"
-            onClick={() => navigateTo('cockpit')}
-            className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-slate-900 transition-colors hover:text-blue-500 dark:text-white dark:hover:text-blue-400 whitespace-nowrap shrink-0"
-          >
-            <img
-              src={ENDCAR_LOGO_SRC}
-              alt="ENDCAR"
-              referrerPolicy="no-referrer"
-              className="h-9 w-9 rounded-lg bg-white object-cover p-0.5 shadow-sm"
-            />
-            <span>ENDCAR</span>
-          </button>
-
-          {/* Zone 2: 5 Single-line Navigation Links */}
-          <nav aria-label="Ana gezinme" className="hidden items-center gap-7 md:flex">
-            {desktopNavLinks.map((link) => {
-              const isActive = activeTab === link.id;
-              return (
-                <button
-                  key={link.id}
-                  type="button"
-                  onClick={() => navigateTo(link.id)}
-                  className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? 'text-blue-500'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {link.label}
-                  {isActive && (
-                    <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-blue-500" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single Primary Action (Endam Voice Assistant) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setAssistantModalOpen(true)}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                voice.isListening
-                  ? 'bg-blue-600 text-white'
-                  : 'border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-white/12 dark:bg-white/8 dark:text-white dark:hover:bg-white/15'
-              }`}
-            >
-              <Mic className="h-4 w-4" />
-              <span>{voice.isListening ? 'Endam Dinliyor' : 'Endam Asistan'}</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Layout with Left OEM Car Dock on Wide Screens */}
-      <div className="mx-auto flex max-w-[1440px]">
+      {/* Layout Wrapper with Left OEM Rail on Large Car Displays */}
+      <div className="mx-auto flex w-full max-w-[1440px]">
         <aside
-          aria-label="Hızlı araç menü çubuğu"
-          className="hidden w-[84px] shrink-0 flex-col items-center gap-2 border-r border-slate-200 bg-white/60 py-5 dark:border-white/8 dark:bg-[#0B0F17] lg:flex"
+          aria-label="Araç menü çubuğu"
+          className="hidden w-[80px] shrink-0 flex-col items-center gap-2 border-r border-slate-200 bg-white/70 py-4 dark:border-white/8 dark:bg-[#0B0F17] lg:flex"
         >
           {oemRailItems.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
@@ -726,7 +753,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => navigateTo(id)}
-                className={`flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                className={`flex h-15 w-15 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
                     : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white'
@@ -741,38 +768,83 @@ export default function App() {
           })}
         </aside>
 
-        {/* Main Content Container */}
-        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 md:pt-6">
-          {/* Welcome / Voice Announcement Toast */}
+        {/* Main View Area */}
+        <main
+          className={`min-w-0 flex-1 overflow-x-hidden px-3 pt-3 sm:px-5 sm:pt-4 ${
+            isCockpit ? 'pb-6' : 'pb-24'
+          }`}
+        >
+          {/* Persistent Sub-page Top Return Bar */}
+          {!isCockpit && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#11151E]">
+              <button
+                type="button"
+                onClick={handleBackAction}
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-800 hover:bg-slate-200 dark:bg-white/8 dark:text-white dark:hover:bg-white/15"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Geri</span>
+              </button>
+
+              <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                {TAB_LABELS[activeTab]}
+              </span>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAssistantModalOpen(true)}
+                  aria-label="Endam Asistan"
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
+                    voice.isListening
+                      ? 'border-amber-400 bg-amber-500 text-white'
+                      : 'border-amber-500/35 bg-amber-500/10 text-amber-500'
+                  }`}
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('cockpit')}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  <Home className="h-4 w-4" />
+                  <span>Kokpit</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Toast Notification Banner */}
           {welcomeBanner && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-600/12 px-4 py-3 text-sm font-medium text-blue-600 dark:text-blue-300">
-              <span>{welcomeBanner}</span>
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-600/12 px-3.5 py-2.5 text-xs font-medium text-blue-600 dark:text-blue-300 sm:text-sm">
+              <span className="min-w-0 flex-1">{welcomeBanner}</span>
               <button
                 type="button"
                 onClick={() => setWelcomeBanner(null)}
                 aria-label="Bildirimi kapat"
-                className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-blue-500/15"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-blue-500/15"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          {/* Inline Now-Playing Radio Bar when browsing other tabs */}
+          {/* Compact Background Radio Strip when browsing other tabs */}
           {audio.currentStation && activeTab !== 'radio' && (
-            <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/10 px-4 py-2.5">
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/10 px-3.5 py-2">
               <button
                 type="button"
                 onClick={() => navigateTo('radio')}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               >
                 <RadioIcon className="h-4 w-4 shrink-0 text-blue-500" />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
                     {audio.currentStation.name}
                   </p>
-                  <p className="truncate text-xs text-slate-600 dark:text-slate-300">
-                    {audio.isPlaying ? 'Arka planda çalıyor' : 'Duraklatıldı'} · Radyo ekranına dön
+                  <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
+                    {audio.isPlaying ? 'Çalıyor' : 'Duraklatıldı'} · Radyoya geç
                   </p>
                 </div>
               </button>
@@ -780,7 +852,7 @@ export default function App() {
                 type="button"
                 onClick={audio.togglePlay}
                 aria-label={audio.isPlaying ? 'Radyoyu duraklat' : 'Radyoyu çal'}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"
               >
                 {audio.isPlaying ? (
                   <Pause className="h-4 w-4 fill-current" />
@@ -797,76 +869,35 @@ export default function App() {
               voiceAlwaysOn={profile.voiceAlwaysOn}
               isListening={voice.isListening}
               parkingSpot={parkingSpot}
-              onNavigate={navigateTo}
-              onOpenAssistant={() => setAssistantModalOpen(true)}
-              onSpeakWelcome={() => speakGreetingAnnouncement()}
-              tvChannels={allTvChannels}
-              youtubeItems={allYtItems}
-              radioStations={allRadioStations}
-              favoriteTvIds={favoriteTvIds}
-              favoriteRadioIds={favoriteRadioIds}
+              preferredMapApp={settings.preferredMapApp}
               currentStation={audio.currentStation}
               isRadioPlaying={audio.isPlaying}
-              onQuickPlayTv={handleSelectTvAndGo}
-              onQuickPlayYoutube={handleSelectYoutubeAndGo}
-              onQuickPlayRadio={(st) => {
-                audio.playStation(st);
-              }}
-              onToggleRadioPlay={audio.togglePlay}
+              customShortcuts={customShortcuts}
+              onNavigate={navigateTo}
+              onOpenAssistant={() => setAssistantModalOpen(true)}
+              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
+              onParkHereQuick={handleParkHereQuick}
+              onSpeakWelcome={() => speakGreetingAnnouncement()}
             />
           )}
 
           {activeTab === 'youtube' && (
             <YouTubeView
               mode="video"
-              items={allYtItems}
-              activeVideo={activeYoutubeItem}
-              favoriteIds={favoriteYtIds}
-              screenMode={settings.screenMode}
-              autoFullscreen={settings.autoFullscreenVideo}
               adBlockEnabled={settings.youtubeAdBlock}
-              onSelectVideo={(item) => {
-                if (audio.isPlaying) audio.stop();
-                setActiveYoutubeItem(item);
-              }}
-              onAddVideo={handleAddYtItem}
-              onRemoveVideo={handleRemoveYtItem}
-              onToggleFavorite={(id) =>
-                toggleIdInList(id, favoriteYtIds, setFavoriteYtIds, STORAGE_KEYS.favYt)
-              }
-              onToggleScreenMode={() =>
-                updateSettings({
-                  screenMode: settings.screenMode === 'split' ? 'full' : 'split',
-                })
-              }
+              autoFullscreen={settings.autoFullscreenVideo}
               onToggleAdBlock={() => updateSettings({ youtubeAdBlock: !settings.youtubeAdBlock })}
+              onReturnCockpit={() => navigateTo('cockpit')}
             />
           )}
 
           {activeTab === 'ytmusic' && (
             <YouTubeView
               mode="music"
-              items={allYtMusicItems}
-              activeVideo={activeYtMusicItem}
-              favoriteIds={favoriteYtIds}
-              screenMode={settings.screenMode}
-              autoFullscreen={false}
               adBlockEnabled={settings.youtubeAdBlock}
-              onSelectVideo={(item) => {
-                if (audio.isPlaying) audio.stop();
-                setActiveYtMusicItem(item);
-              }}
-              onAddVideo={handleAddYtItem}
-              onRemoveVideo={handleRemoveYtItem}
-              onToggleFavorite={(id) =>
-                toggleIdInList(id, favoriteYtIds, setFavoriteYtIds, STORAGE_KEYS.favYt)
-              }
-              onToggleScreenMode={() =>
-                updateSettings({
-                  screenMode: settings.screenMode === 'split' ? 'full' : 'split',
-                })
-              }
+              autoFullscreen={false}
               onToggleAdBlock={() => updateSettings({ youtubeAdBlock: !settings.youtubeAdBlock })}
+              onReturnCockpit={() => navigateTo('cockpit')}
             />
           )}
 
@@ -925,6 +956,8 @@ export default function App() {
             <MapParkingView
               theme={settings.theme}
               parkingSpot={parkingSpot}
+              preferredMapApp={settings.preferredMapApp}
+              onChangeMapProvider={(provider) => updateSettings({ preferredMapApp: provider })}
               onSaveParkingSpot={saveParkingSpot}
               onClearParkingSpot={clearParkingSpot}
             />
@@ -933,8 +966,8 @@ export default function App() {
           {activeTab === 'apps' && (
             <AppsLauncherView
               shortcuts={allShortcuts}
-              onAddShortcut={handleAddShortcut}
               onRemoveShortcut={handleRemoveShortcut}
+              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
             />
           )}
 
@@ -944,111 +977,75 @@ export default function App() {
               profile={profile}
               gains={audio.gains}
               wakeLockActive={wakeLockActive}
+              customShortcuts={customShortcuts}
+              activeCategory={settingsCategory}
+              onChangeCategory={setSettingsCategory}
               onUpdateSettings={updateSettings}
               onUpdateProfile={updateProfile}
               onSpeakWelcome={() => speakGreetingAnnouncement()}
               onBandGainChange={audio.setBandGain}
               onApplyPreset={audio.applyPreset}
+              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
+              onRemoveShortcut={handleRemoveShortcut}
               onResetAll={handleResetAll}
             />
           )}
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar + Quick Menu Drawer */}
-      <nav
-        aria-label="Mobil alt menü"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 md:hidden"
-      >
-        <div className="grid h-16 grid-cols-5 items-center">
-          {mobileTabs.map(({ id, label, icon: Icon }) => {
-            const isActive = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigateTo(id)}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive ? 'text-blue-500' : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
-                  {label}
+      {/* Screenshot 2 Persistent Bottom [Sayfa Adı] [🏠 Kokpit] Bar on Every Sub-view */}
+      {!isCockpit && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 lg:pl-[92px]">
+          <div className="mx-auto flex max-w-[1440px] items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackAction}
+              className="flex min-h-[46px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 text-left text-sm font-bold text-slate-900 transition-colors hover:border-blue-500/40 dark:border-white/12 dark:bg-[#141822] dark:text-white"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <ArrowLeft className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">
+                  {activeTab === 'settings' && settingsCategory !== 'root'
+                    ? 'Ayarlar listesine dön'
+                    : TAB_LABELS[activeTab]}
                 </span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
-              mobileMenuOpen ? 'text-blue-500' : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <Menu className="h-5 w-5" />
-            <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
-              Menü
-            </span>
-          </button>
-        </div>
-      </nav>
+              </span>
+              <span className="shrink-0 text-[11px] font-medium text-slate-400">Geri</span>
+            </button>
 
-      {/* Mobile Full Quick Menu Sheet */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-8 dark:border-white/10 dark:bg-[#101520]"
-          >
-            <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
-            <div className="grid grid-cols-3 gap-2.5">
-              {oemRailItems.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigateTo(id)}
-                  className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 text-xs font-semibold ${
-                    activeTab === id
-                      ? 'border-blue-500 bg-blue-600/15 text-blue-500'
-                      : 'border-slate-200 bg-slate-50 text-slate-800 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <PWAInstallButton compact />
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setAssistantModalOpen(true);
-                }}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white"
-              >
-                <Mic className="h-4 w-4" />
-                <span>Endam Asistan</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('cockpit')}
+              aria-label="Ana Kokpite Dön"
+              title="Kokpit"
+              className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-800 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#141822] dark:text-white"
+            >
+              <Home className="h-5 w-5" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Endam Voice Assistant Modal */}
+      {/* Telefondan Uygulama Ekleme Modal */}
+      <PhoneAppPickerModal
+        isOpen={phonePickerOpen}
+        shortcuts={allShortcuts}
+        onClose={() => setPhonePickerOpen(false)}
+        onAddShortcut={handleAddShortcut}
+        onRemoveShortcut={handleRemoveShortcut}
+      />
+
+      {/* Endam Conversational Voice Assistant Modal */}
       <EndamAssistantModal
         isOpen={assistantModalOpen}
         driverName={profile.driverName}
         alwaysOn={profile.voiceAlwaysOn}
         isListening={voice.isListening}
+        isThinking={voice.isThinking}
         lastHeard={voice.lastHeard}
         lastReply={voice.lastReply}
         voiceError={voice.voiceError}
+        history={voice.history}
         onClose={() => setAssistantModalOpen(false)}
         onToggleAlwaysOn={(next) => updateProfile({ voiceAlwaysOn: next })}
         onToggleListeningOnce={() => {

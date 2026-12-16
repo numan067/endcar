@@ -10,11 +10,14 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
     margin: 0;
     overflow-x: hidden;
+    max-width: 100%;
   }
 }
 

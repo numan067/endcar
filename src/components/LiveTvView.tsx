@@ -356,9 +356,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const isSplit = screenMode === 'split';
 
   return (
-    <div className={`grid gap-6 ${isSplit ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
+    <div className={`grid w-full max-w-full gap-6 overflow-x-hidden ${isSplit ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
       {/* Primary Video Stage — seamlessly becomes fixed inset-0 h-dvh w-screen in Fullscreen without unmounting <video> */}
-      <div className={isSplit ? 'lg:col-span-7 xl:col-span-8' : 'col-span-1'}>
+      <div className={isSplit ? 'min-w-0 lg:col-span-7 xl:col-span-8' : 'col-span-1 min-w-0'}>
         <div
           ref={playerWrapperRef}
           onMouseMove={isImmersiveFullscreen ? revealControlsTemporarily : undefined}
@@ -550,8 +550,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       </div>
 
       {/* Channel List Panel */}
-      <div className={isSplit ? 'lg:col-span-5 xl:col-span-4' : 'col-span-1'}>
-        <div className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#13171F]">
+      <div className={isSplit ? 'min-w-0 lg:col-span-5 xl:col-span-4' : 'col-span-1 min-w-0'}>
+        <div className="flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#13171F]">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">

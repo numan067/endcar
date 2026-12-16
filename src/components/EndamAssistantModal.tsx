@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Mic, MicOff, Send, Volume2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, Mic, MicOff, Send, Volume2, X } from 'lucide-react';
+import type { AssistantTurn } from '../types/endcar';
 import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface EndamAssistantModalProps {
@@ -7,9 +8,11 @@ interface EndamAssistantModalProps {
   driverName: string;
   alwaysOn: boolean;
   isListening: boolean;
+  isThinking: boolean;
   lastHeard: string;
   lastReply: string;
   voiceError: string | null;
+  history: AssistantTurn[];
   onClose: () => void;
   onToggleAlwaysOn: (next: boolean) => void;
   onToggleListeningOnce: () => void;
@@ -19,13 +22,13 @@ interface EndamAssistantModalProps {
 
 const QUICK_COMMANDS = [
   'YouTube aç',
-  'YouTube Müzik aç',
+  'Park ettim',
+  'Arabam nerede',
+  'YT Müzik aç',
   'Canlı TV aç',
-  'TRT FM çal',
-  'Harita aç',
-  'Park yeri işaretle',
+  'Radyo çal',
   'WhatsApp aç',
-  'Gece modu',
+  'Uzun yolda dikkat edilecekler neler?',
 ];
 
 export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
@@ -33,9 +36,11 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
   driverName,
   alwaysOn,
   isListening,
+  isThinking,
   lastHeard,
   lastReply,
   voiceError,
+  history,
   onClose,
   onToggleAlwaysOn,
   onToggleListeningOnce,
@@ -43,6 +48,13 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
   onSpeakWelcome,
 }) => {
   const [textCmd, setTextCmd] = useState('');
+  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [history.length, isThinking, isOpen]);
 
   if (!isOpen) return null;
 
@@ -58,25 +70,28 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Endam Sesli Asistan"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#101520] dark:text-slate-100"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#101520] dark:text-slate-100 sm:p-5"
       >
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <img
               src={ENDCAR_LOGO_SRC}
               alt="ENDCAR"
               referrerPolicy="no-referrer"
-              className="h-11 w-11 rounded-xl bg-white object-cover p-0.5 shadow-sm"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover p-0.5 shadow-sm"
             />
-            <div>
-              <h2 className="text-lg font-bold tracking-tight">Endam Sesli Asistan</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {driverName ? `${driverName} için hazır` : 'Eller serbest Türkçe araç komutu'}
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">
+                Endam Akıllı Asistan
+              </h2>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                {driverName ? `${driverName} ile akıcı sesli sohbet` : 'Doğal konuşan Türkçe araç asistanı'}
               </p>
             </div>
           </div>
@@ -84,18 +99,18 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Asistanı kapat"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Continuous Always-On Toggle */}
-        <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0A0E16]">
-          <div>
-            <p className="text-sm font-semibold">Sesli Asistan Sürekli Açık Kalsın</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              İşaretliyken tüm menülerde &ldquo;Endam ...&rdquo; veya doğrudan komut verebilirsiniz
+        {/* Continuous Always-On Switch */}
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0A0E16]">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold sm:text-sm">Sesli Asistan Sürekli Açık Kalsın</p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              Açıkken dokunmadan doğrudan &ldquo;Endam ...&rdquo; diye konuşabilirsiniz
             </p>
           </div>
           <button
@@ -115,79 +130,114 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
           </button>
         </div>
 
-        {/* Mic Trigger & Live Transcript */}
-        <div className="mt-4 flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center dark:border-white/10 dark:bg-[#0A0E16]">
-          <button
-            type="button"
-            onClick={onToggleListeningOnce}
-            className={`flex h-20 w-20 items-center justify-center rounded-full transition-all active:scale-95 ${
-              isListening
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/35 ring-8 ring-blue-500/20'
-                : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-white/10 dark:hover:bg-white/20'
-            }`}
-            aria-label={isListening ? 'Dinlemeyi durdur' : 'Şimdi konuş'}
-          >
-            {isListening ? <Mic className="h-8 w-8" /> : <MicOff className="h-8 w-8" />}
-          </button>
+        {/* Conversational Thread + Voice Trigger */}
+        <div className="mt-3 flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0A0E16]">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/8">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onToggleListeningOnce}
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 ${
+                  isListening
+                    ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30 ring-4 ring-amber-500/20'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
+                aria-label={isListening ? 'Dinlemeyi durdur' : 'Şimdi konuş'}
+              >
+                {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+              </button>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold sm:text-sm">
+                  {isListening
+                    ? 'Endam sizi dinliyor...'
+                    : isThinking
+                      ? 'Endam düşünüyor...'
+                      : 'Konuşmak için mikrofona basın'}
+                </p>
+                {lastHeard && (
+                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    Son söz: &ldquo;{lastHeard}&rdquo;
+                  </p>
+                )}
+              </div>
+            </div>
 
-          <p className="mt-3 text-sm font-semibold">
-            {isListening ? 'Endam sizi dinliyor...' : 'Konuşmak için mikrofona dokunun'}
-          </p>
+            <button
+              type="button"
+              onClick={onSpeakWelcome}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#131924] dark:text-slate-200"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-amber-400" />
+              <span>Karşıla</span>
+            </button>
+          </div>
 
-          {lastHeard && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Algılanan: <span className="font-medium text-slate-900 dark:text-white">&ldquo;{lastHeard}&rdquo;</span>
-            </p>
-          )}
-          {lastReply && (
-            <p className="mt-1 text-xs font-medium text-blue-600 dark:text-blue-400">
-              Endam: {lastReply}
-            </p>
-          )}
+          <div className="mt-3 max-h-48 min-h-[110px] flex-1 space-y-2 overflow-y-auto pr-1">
+            {history.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                {lastReply ||
+                  'Komut verebilir ya da trafik, rota, hava veya yolculuk hakkında sohbet edebilirsiniz.'}
+              </p>
+            ) : (
+              history.map((turn, idx) => (
+                <div
+                  key={`${idx}-${turn.role}`}
+                  className={`flex ${turn.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                      turn.role === 'user'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-white text-slate-800 shadow-sm dark:bg-[#151C28] dark:text-slate-100'
+                    }`}
+                  >
+                    {turn.text}
+                  </div>
+                </div>
+              ))
+            )}
+            {isThinking && (
+              <div className="flex items-center gap-2 text-xs text-blue-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Endam yanıtlıyor...</span>
+              </div>
+            )}
+            <div ref={scrollEndRef} />
+          </div>
+
           {voiceError && (
             <p className="mt-2 text-xs font-medium text-red-500">{voiceError}</p>
           )}
-
-          <button
-            type="button"
-            onClick={onSpeakWelcome}
-            className="mt-3 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#131924] dark:text-slate-200 dark:hover:bg-white/10"
-          >
-            <Volume2 className="h-3.5 w-3.5 text-blue-500" />
-            <span>Karşılama Anonsunu Dinle</span>
-          </button>
         </div>
 
-        {/* Quick 1-Tap Voice Command Chips */}
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">Hızlı Komutlar</p>
-          <div className="flex flex-wrap gap-2">
-            {QUICK_COMMANDS.map((cmd) => (
-              <button
-                key={cmd}
-                type="button"
-                onClick={() => onSendCommand(cmd)}
-                className="min-h-[38px] rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-blue-600 hover:text-white dark:bg-white/6 dark:text-slate-200 dark:hover:bg-blue-600 whitespace-nowrap"
-              >
-                {cmd}
-              </button>
-            ))}
-          </div>
+        {/* Quick 1-Tap Chips */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {QUICK_COMMANDS.map((cmd) => (
+            <button
+              key={cmd}
+              type="button"
+              onClick={() => onSendCommand(cmd)}
+              className="min-h-[34px] rounded-xl bg-slate-100 px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-blue-600 hover:text-white dark:bg-white/6 dark:text-slate-200 dark:hover:bg-blue-600"
+            >
+              {cmd}
+            </button>
+          ))}
         </div>
 
-        {/* Text Command Fallback */}
-        <form onSubmit={handleSubmit} className="mt-4 flex gap-2">
+        {/* Text Input */}
+        <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
           <input
             type="text"
             value={textCmd}
             onChange={(e) => setTextCmd(e.target.value)}
-            placeholder="Endam'a komut yazın (örn: Park yeri işaretle)..."
-            className="min-h-[46px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#0A0E16]"
+            placeholder="Endam'a sorun veya komut yazın..."
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#0A0E16]"
           />
           <button
             type="submit"
+            disabled={isThinking}
             aria-label="Komut gönder"
-            className="flex min-h-[46px] min-w-[46px] items-center justify-center rounded-xl bg-blue-600 px-4 text-white hover:bg-blue-700"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 text-white hover:bg-blue-700 disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
           </button>

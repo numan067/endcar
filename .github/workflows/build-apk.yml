@@ -201,7 +201,9 @@ jobs:
           import android.content.pm.ResolveInfo;
           import android.graphics.Bitmap;
           import android.graphics.Canvas;
+          import android.graphics.Color;
           import android.graphics.drawable.Drawable;
+          import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
           import android.os.Bundle;
           import android.os.Handler;
@@ -211,9 +213,21 @@ jobs:
           import android.speech.SpeechRecognizer;
           import android.speech.tts.TextToSpeech;
           import android.util.Base64;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.webkit.CookieManager;
           import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
           import android.webkit.WebView;
-          import java.io.ByteArrayOutputStream;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.TextView;
+          import androidx.annotation.Nullable;
+          import java.io.ByteArrayInputStream;
           import java.util.ArrayList;
           import java.util.Collections;
           import java.util.List;
@@ -222,21 +236,30 @@ jobs:
           import org.json.JSONObject;
 
           public class EndcarNativeBridge {
+            public interface OverlayHost {
+              ViewGroup getOverlayContainer();
+            }
+
             private final Context context;
             private final WebView webView;
+            private final OverlayHost overlayHost;
             private final Handler mainHandler = new Handler(Looper.getMainLooper());
             private TextToSpeech tts;
             private boolean ttsReady = false;
             private SpeechRecognizer speechRecognizer;
 
+            private FrameLayout overlayWrapper;
+            private WebView overlayWebView;
+            private boolean overlayAdBlock = true;
+
             public static final String AD_BLOCK_JS =
               "(function(){" +
               "  if(window.__endcarAdBlockInstalled) return; window.__endcarAdBlockInstalled = true;" +
               "  var s=document.createElement('style');" +
-              "  s.textContent='.ytp-ad-module,.ytp-ad-overlay-container,.ytp-ad-image-overlay,ytd-ad-slot-renderer,ytd-promoted-sparkles-web-renderer,.ytd-display-ad-renderer{display:none!important;}';" +
+              "  s.textContent='.ytp-ad-module,.ytp-ad-overlay-container,.ytp-ad-image-overlay,ytd-ad-slot-renderer,ytd-promoted-sparkles-web-renderer,.ytd-display-ad-renderer,ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer{display:none!important;}';" +
               "  (document.head||document.documentElement).appendChild(s);" +
               "  setInterval(function(){" +
-              "    var skip=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern');" +
+              "    var skip=document.querySelector('.ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button');" +
               "    if(skip){skip.click();}" +
               "    var player=document.querySelector('.html5-video-player.ad-showing');" +
               "    var vid=document.querySelector('video');" +
@@ -262,18 +285,144 @@ jobs:
                 || u.contains("outbrain.com");
             }
 
+            public static void configureBrowserSettings(WebView wv) {
+              WebSettings s = wv.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              s.setDatabaseEnabled(true);
+              s.setMediaPlaybackRequiresUserGesture(false);
+              s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+              s.setGeolocationEnabled(true);
+              s.setUseWideViewPort(true);
+              s.setLoadWithOverviewMode(true);
+              s.setSupportMultipleWindows(false);
+              String ua = s.getUserAgentString();
+              if (ua != null) {
+                s.setUserAgentString(ua.replace("; wv)", ")").replace("; wv", ""));
+              }
+              CookieManager cm = CookieManager.getInstance();
+              cm.setAcceptCookie(true);
+              cm.setAcceptThirdPartyCookies(wv, true);
+            }
+
             public EndcarNativeBridge(Context context, WebView webView) {
+              this(context, webView, null);
+            }
+
+            public EndcarNativeBridge(Context context, WebView webView, OverlayHost overlayHost) {
               this.context = context;
               this.webView = webView;
+              this.overlayHost = overlayHost;
               mainHandler.post(() -> {
                 tts = new TextToSpeech(context.getApplicationContext(), status -> {
                   if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true;
                     tts.setLanguage(new Locale("tr", "TR"));
-                    tts.setSpeechRate(0.98f);
+                    tts.setSpeechRate(0.99f);
                   }
                 });
               });
+            }
+
+            @JavascriptInterface
+            public void openFullWebPage(String url, boolean adBlock) {
+              if (url == null || url.isEmpty()) return;
+              mainHandler.post(() -> {
+                ViewGroup container = overlayHost != null ? overlayHost.getOverlayContainer() : null;
+                if (container == null) {
+                  openExternalUrl(url);
+                  return;
+                }
+                overlayAdBlock = adBlock;
+                if (overlayWrapper == null) {
+                  overlayWrapper = new FrameLayout(context);
+                  overlayWrapper.setBackgroundColor(Color.parseColor("#090C12"));
+
+                  overlayWebView = new WebView(context);
+                  overlayWebView.setBackgroundColor(Color.parseColor("#090C12"));
+                  configureBrowserSettings(overlayWebView);
+
+                  overlayWebView.setWebViewClient(new WebViewClient() {
+                    @Nullable
+                    @Override
+                    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                      if (overlayAdBlock && isAdUrl(request.getUrl().toString())) {
+                        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                      }
+                      return super.shouldInterceptRequest(view, request);
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView view, String loadedUrl) {
+                      super.onPageFinished(view, loadedUrl);
+                      CookieManager.getInstance().flush();
+                      if (overlayAdBlock && loadedUrl != null && loadedUrl.contains("youtube")) {
+                        view.evaluateJavascript(AD_BLOCK_JS, null);
+                      }
+                    }
+                  });
+
+                  overlayWebView.setWebChromeClient(new WebChromeClient());
+                  overlayWrapper.addView(overlayWebView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                  ));
+
+                  TextView kokpitBtn = new TextView(context);
+                  kokpitBtn.setText("← Kokpit");
+                  kokpitBtn.setTextColor(Color.WHITE);
+                  kokpitBtn.setTextSize(13f);
+                  kokpitBtn.setPadding(34, 18, 34, 18);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.parseColor("#CC111827"));
+                  bg.setCornerRadius(48f);
+                  bg.setStroke(2, Color.parseColor("#60FFFFFF"));
+                  kokpitBtn.setBackground(bg);
+                  kokpitBtn.setOnClickListener(v -> closeFullWebPage());
+
+                  FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                  );
+                  btnLp.gravity = Gravity.BOTTOM | Gravity.START;
+                  btnLp.setMargins(28, 28, 28, 36);
+                  overlayWrapper.addView(kokpitBtn, btnLp);
+
+                  container.addView(overlayWrapper, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                  ));
+                }
+
+                overlayWrapper.setVisibility(View.VISIBLE);
+                overlayWrapper.bringToFront();
+                overlayWebView.loadUrl(url);
+              });
+            }
+
+            @JavascriptInterface
+            public void closeFullWebPage() {
+              mainHandler.post(() -> {
+                if (overlayWebView != null) {
+                  overlayWebView.stopLoading();
+                  overlayWebView.loadUrl("about:blank");
+                }
+                if (overlayWrapper != null) {
+                  overlayWrapper.setVisibility(View.GONE);
+                }
+              });
+            }
+
+            public boolean handleOverlayBack() {
+              if (overlayWrapper != null && overlayWrapper.getVisibility() == View.VISIBLE) {
+                if (overlayWebView != null && overlayWebView.canGoBack()) {
+                  overlayWebView.goBack();
+                } else {
+                  closeFullWebPage();
+                }
+                return true;
+              }
+              return false;
             }
 
             @JavascriptInterface
@@ -404,6 +553,14 @@ jobs:
 
             public void cleanup() {
               mainHandler.post(() -> {
+                if (overlayWebView != null) {
+                  try { overlayWebView.stopLoading(); overlayWebView.destroy(); } catch (Exception ignored) {}
+                  overlayWebView = null;
+                }
+                if (overlayWrapper != null && overlayWrapper.getParent() instanceof ViewGroup) {
+                  ((ViewGroup) overlayWrapper.getParent()).removeView(overlayWrapper);
+                  overlayWrapper = null;
+                }
                 if (speechRecognizer != null) {
                   try { speechRecognizer.destroy(); } catch (Exception ignored) {}
                   speechRecognizer = null;
@@ -447,9 +604,8 @@ jobs:
           import android.os.Build;
           import android.os.Bundle;
           import android.view.View;
+          import android.view.ViewGroup;
           import android.view.WindowManager;
-          import android.webkit.CookieManager;
-          import android.webkit.WebSettings;
           import android.webkit.WebView;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
@@ -473,18 +629,24 @@ jobs:
               super.onStart();
               if (this.bridge != null && this.bridge.getWebView() != null) {
                 WebView webView = this.bridge.getWebView();
-                WebSettings settings = webView.getSettings();
-                settings.setMediaPlaybackRequiresUserGesture(false);
-                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                settings.setDomStorageEnabled(true);
-                settings.setJavaScriptEnabled(true);
-                settings.setGeolocationEnabled(true);
-                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+                EndcarNativeBridge.configureBrowserSettings(webView);
                 if (nativeBridge == null) {
-                  nativeBridge = new EndcarNativeBridge(this, webView);
+                  nativeBridge = new EndcarNativeBridge(
+                    this,
+                    webView,
+                    () -> (ViewGroup) findViewById(android.R.id.content)
+                  );
                   webView.addJavascriptInterface(nativeBridge, "EndcarBridge");
                 }
               }
+            }
+
+            @Override
+            public void onBackPressed() {
+              if (nativeBridge != null && nativeBridge.handleOverlayBack()) {
+                return;
+              }
+              super.onBackPressed();
             }
 
             @Override
@@ -670,7 +832,6 @@ jobs:
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebResourceResponse;
-          import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.widget.FrameLayout;
@@ -708,7 +869,7 @@ jobs:
               ActionStrip actionStrip = new ActionStrip.Builder()
                 .addAction(
                   new Action.Builder()
-                    .setTitle("ENDCAR")
+                    .setTitle("Kokpit")
                     .setOnClickListener(() -> mainHandler.post(() -> {
                       if (presentation != null) presentation.loadPath("");
                     }))
@@ -838,18 +999,8 @@ jobs:
                   ViewGroup.LayoutParams.MATCH_PARENT
                 ));
 
-                WebSettings settings = webView.getSettings();
-                settings.setJavaScriptEnabled(true);
-                settings.setDomStorageEnabled(true);
-                settings.setMediaPlaybackRequiresUserGesture(false);
-                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                settings.setAllowFileAccess(true);
-                settings.setGeolocationEnabled(true);
-                settings.setUseWideViewPort(true);
-                settings.setLoadWithOverviewMode(true);
-                CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
-
-                nativeBridge = new EndcarNativeBridge(getContext(), webView);
+                EndcarNativeBridge.configureBrowserSettings(webView);
+                nativeBridge = new EndcarNativeBridge(getContext(), webView, () -> rootLayout);
                 webView.addJavascriptInterface(nativeBridge, "EndcarBridge");
 
                 final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
@@ -880,6 +1031,7 @@ jobs:
                   @Override
                   public void onPageFinished(WebView view, String url) {
                     super.onPageFinished(view, url);
+                    CookieManager.getInstance().flush();
                     if (url != null && url.contains("youtube")) {
                       view.evaluateJavascript(EndcarNativeBridge.AD_BLOCK_JS, null);
                     }
@@ -926,13 +1078,16 @@ jobs:
               }
 
               void loadPath(String hash) {
+                if (nativeBridge != null) {
+                  nativeBridge.closeFullWebPage();
+                }
                 if (webView != null) {
                   webView.loadUrl("https://appassets.androidplatform.net/index.html" + (hash == null ? "" : hash));
                 }
               }
 
               void dispatchTap(float x, float y) {
-                View target = customFullscreenView != null ? customFullscreenView : webView;
+                View target = customFullscreenView != null ? customFullscreenView : rootLayout;
                 if (target == null) return;
                 long now = SystemClock.uptimeMillis();
                 MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AssistantTurn } from '../types/endcar';
 import { isAndroidApkBridgeAvailable, speakTurkish } from '../utils/nativeBridge';
 
 interface SpeechRecognitionAlternativeLike {
@@ -38,15 +39,17 @@ interface SpeechRecognitionLike {
 interface UseVoiceAssistantOptions {
   alwaysOn: boolean;
   driverName: string;
-  onCommand: (commandText: string) => string | null;
+  onCommand: (commandText: string) => Promise<string | null> | string | null;
 }
 
 export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceAssistantOptions) {
   const [isListening, setIsListening] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
   const [lastHeard, setLastHeard] = useState('');
   const [lastReply, setLastReply] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [speechSupported, setSpeechSupported] = useState(true);
+  const [history, setHistory] = useState<AssistantTurn[]>([]);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const alwaysOnRef = useRef(alwaysOn);
@@ -59,13 +62,12 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
   onCommandRef.current = onCommand;
   driverNameRef.current = driverName;
 
-  const processTranscript = useCallback((rawText: string) => {
+  const processTranscript = useCallback(async (rawText: string) => {
     const clean = rawText.trim();
     if (!clean) return;
     setLastHeard(clean);
 
     const lower = clean.toLocaleLowerCase('tr-TR');
-    // Strip optional wake word "endam"
     const normalized = lower.replace(/^(hey\s+|merhaba\s+)?endam[,:\s]*/i, '').trim();
 
     if (!normalized && /endam/.test(lower)) {
@@ -73,14 +75,22 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
         ? `Buyurun ${driverNameRef.current}, sizi dinliyorum.`
         : 'Buyurun, ben asistanınız Endam. Sizi dinliyorum.';
       setLastReply(greeting);
+      setHistory((prev) => [...prev.slice(-10), { role: 'user', text: clean }, { role: 'assistant', text: greeting }]);
       speakTurkish(greeting);
       return;
     }
 
-    const reply = onCommandRef.current(normalized || lower);
-    if (reply) {
-      setLastReply(reply);
-      speakTurkish(reply);
+    setHistory((prev) => [...prev.slice(-10), { role: 'user', text: clean }]);
+    setIsThinking(true);
+    try {
+      const reply = await onCommandRef.current(normalized || clean);
+      if (reply) {
+        setLastReply(reply);
+        setHistory((prev) => [...prev.slice(-10), { role: 'assistant', text: reply }]);
+        speakTurkish(reply);
+      }
+    } finally {
+      setIsThinking(false);
     }
   }, []);
 
@@ -152,7 +162,7 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
           setLastHeard(interim.trim());
         }
         if (finalText.trim()) {
-          processTranscript(finalText.trim());
+          void processTranscript(finalText.trim());
         }
       };
 
@@ -176,7 +186,7 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
             if (alwaysOnRef.current) {
               startListening();
             }
-          }, 400);
+          }, 450);
         }
       };
 
@@ -197,13 +207,13 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
   // Register Android APK native callback for SpeechRecognizer
   useEffect(() => {
     window.__endcarOnVoiceResult = (transcript: string) => {
-      processTranscript(transcript);
+      void processTranscript(transcript);
       if (alwaysOnRef.current && window.EndcarBridge?.startVoiceListening) {
         window.setTimeout(() => {
           if (alwaysOnRef.current) {
             window.EndcarBridge?.startVoiceListening?.();
           }
-        }, 450);
+        }, 550);
       } else {
         setIsListening(false);
       }
@@ -225,7 +235,6 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
     };
   }, [processTranscript]);
 
-  // Keep continuous listening alive whenever alwaysOn is checked ON
   useEffect(() => {
     if (alwaysOn) {
       startListening();
@@ -241,17 +250,19 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
 
   const submitManualCommand = useCallback(
     (text: string) => {
-      processTranscript(text);
+      void processTranscript(text);
     },
     [processTranscript]
   );
 
   return {
     isListening,
+    isThinking,
     lastHeard,
     lastReply,
     voiceError,
     speechSupported,
+    history,
     startListening,
     stopListening,
     submitManualCommand,

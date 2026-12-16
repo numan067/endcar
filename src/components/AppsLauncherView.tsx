@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
-  Check,
   Clock,
   Expand,
   ExternalLink,
@@ -15,19 +14,15 @@ import {
   Music2,
   Pause,
   Play,
-  Plus,
   RotateCcw,
-  Search,
   Share2,
   Smartphone,
   StickyNote,
   Trash2,
   X,
 } from 'lucide-react';
-import { PHONE_APP_CATALOG } from '../data/defaults';
-import type { AppShortcut, InstalledPhoneApp } from '../types/endcar';
+import type { AppShortcut } from '../types/endcar';
 import {
-  fetchPhoneInstalledApps,
   isAndroidApkBridgeAvailable,
   launchPhonePackageOrUrl,
 } from '../utils/nativeBridge';
@@ -35,8 +30,8 @@ import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface AppsLauncherViewProps {
   shortcuts: AppShortcut[];
-  onAddShortcut: (shortcut: AppShortcut) => void;
   onRemoveShortcut: (id: string) => void;
+  onOpenPhoneAppPicker: () => void;
 }
 
 const NOTES_STORAGE_KEY = 'endcar_car_notes_v1';
@@ -108,19 +103,11 @@ function playGentleChime() {
 
 export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
   shortcuts,
-  onAddShortcut,
   onRemoveShortcut,
+  onOpenPhoneAppPicker,
 }) => {
   const [activeTool, setActiveTool] = useState<'fuel' | 'drive-timer' | 'notes'>('drive-timer');
   const [categoryFilter, setCategoryFilter] = useState<'Tümü' | AppShortcut['category']>('Tümü');
-
-  // Phone App Picker Modal ("Telefondan Uygulama Ekle")
-  const [showPhonePicker, setShowPhonePicker] = useState(false);
-  const [phoneSearch, setPhoneSearch] = useState('');
-  const [deviceApps, setDeviceApps] = useState<InstalledPhoneApp[]>([]);
-  const [newName, setNewName] = useState('');
-  const [newUrlOrPkg, setNewUrlOrPkg] = useState('');
-  const [newCategory, setNewCategory] = useState<AppShortcut['category']>('Sosyal');
 
   // WhatsApp Quick Message Composer
   const [waPhone, setWaPhone] = useState('');
@@ -135,13 +122,6 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hideBarTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (showPhonePicker) {
-      const installed = fetchPhoneInstalledApps();
-      setDeviceApps(installed);
-    }
-  }, [showPhonePicker]);
 
   const revealControlsTemporarily = () => {
     setControlsVisible(true);
@@ -331,52 +311,6 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
     setNoteInput('');
   };
 
-  const handleAddCatalogOrDeviceApp = (app: InstalledPhoneApp) => {
-    const alreadyAdded = shortcuts.some(
-      (s) =>
-        (app.packageName && s.packageName === app.packageName) ||
-        s.name.toLowerCase() === app.name.toLowerCase()
-    );
-    if (alreadyAdded) return;
-
-    onAddShortcut({
-      id: `phone-app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: app.name,
-      subtitle: app.packageName ? 'Telefon Uygulaması' : app.category || 'Uygulama',
-      url: app.fallbackUrl || `https://play.google.com/store/apps/details?id=${app.packageName}`,
-      packageName: app.packageName,
-      iconDataUrl: app.iconDataUrl,
-      category: app.category || 'Web',
-      accent: app.accent || '#2563EB',
-      isCustom: true,
-    });
-  };
-
-  const handleCreateCustomShortcut = (e: React.FormEvent) => {
-    e.preventDefault();
-    const raw = newUrlOrPkg.trim();
-    if (!newName.trim() || !raw) return;
-
-    const looksLikePackage = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i.test(raw) && !raw.includes('/');
-    onAddShortcut({
-      id: `app-custom-${Date.now()}`,
-      name: newName.trim(),
-      subtitle: looksLikePackage ? 'Android Paket' : newCategory,
-      url: looksLikePackage
-        ? `https://play.google.com/store/apps/details?id=${raw}`
-        : /^https?:\/\//i.test(raw)
-          ? raw
-          : `https://${raw}`,
-      packageName: looksLikePackage ? raw : undefined,
-      category: newCategory,
-      accent: '#2563EB',
-      isCustom: true,
-    });
-    setNewName('');
-    setNewUrlOrPkg('');
-    setShowPhonePicker(false);
-  };
-
   const handleSendWhatsApp = (e: React.FormEvent) => {
     e.preventDefault();
     const digits = waPhone.replace(/\D/g, '');
@@ -392,15 +326,6 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
     if (categoryFilter === 'Tümü') return shortcuts;
     return shortcuts.filter((s) => s.category === categoryFilter);
   }, [categoryFilter, shortcuts]);
-
-  const pickerCandidates = useMemo(() => {
-    const source = deviceApps.length > 0 ? deviceApps : PHONE_APP_CATALOG;
-    const q = phoneSearch.trim().toLowerCase();
-    if (!q) return source;
-    return source.filter(
-      (a) => a.name.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)
-    );
-  }, [deviceApps, phoneSearch]);
 
   const getShortcutIcon = (app: AppShortcut) => {
     if (app.iconDataUrl) {
@@ -527,48 +452,48 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-full space-y-5 overflow-x-hidden">
       {/* Universal Fullscreen Video / Web App Launcher Bar */}
       <form
         onSubmit={handleQuickLaunchSubmit}
         className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] sm:flex-row sm:items-center"
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Film className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500" />
           <input
             type="text"
             value={quickVideoUrl}
             onChange={(e) => setQuickVideoUrl(e.target.value)}
-            placeholder="Video (.mp4, .m3u8, Vimeo, YouTube) veya web adresi yapıştır — tam ekran aç"
+            placeholder="Video (.mp4, .m3u8, Vimeo, YouTube) veya web adresi yapıştır..."
             className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-100"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
         >
           <Maximize2 className="h-4 w-4" />
           <span>Tam Ekran Aç</span>
         </button>
       </form>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12">
         {/* Left: App Launcher Grid & Phone App Importer */}
-        <div className="space-y-6 lg:col-span-7">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  Uygulamalar, Sosyal Medya ve Telefon Kısayolları
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 sm:text-lg">
+                  Uygulamalar ve Telefon Kısayolları
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Telefonunuzdaki uygulamaları ekleyin ve tek dokunuşla başlatın
+                  Telefonunuzdaki uygulamaları ekleyin ve kokpitten tek dokunuşla açın
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowPhonePicker(true)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+                onClick={onOpenPhoneAppPicker}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
               >
                 <Smartphone className="h-4 w-4" />
                 <span>Telefondan Uygulama Ekle</span>
@@ -972,144 +897,6 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Telefondan Uygulama Ekleme Modal */}
-      {showPhonePicker && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Telefondan Uygulama Ekle"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-4 backdrop-blur-sm sm:items-center"
-          onClick={() => setShowPhonePicker(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#101520] dark:text-slate-100"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-bold">Telefondan Uygulama Ekle</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {deviceApps.length > 0
-                    ? `Telefonunuzda yüklü ${deviceApps.length} uygulama listelendi`
-                    : 'Popüler telefon uygulamalarından seçin veya özel paket/adres ekleyin'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPhonePicker(false)}
-                aria-label="Kapat"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="relative mt-4">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={phoneSearch}
-                onChange={(e) => setPhoneSearch(e.target.value)}
-                placeholder="Telefon uygulaması ara (WhatsApp, YouTube, Instagram, Haritalar...)"
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
-              />
-            </div>
-
-            <div className="mt-4 grid flex-1 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {pickerCandidates.map((app) => {
-                const added = shortcuts.some(
-                  (s) =>
-                    (app.packageName && s.packageName === app.packageName) ||
-                    s.name.toLowerCase() === app.name.toLowerCase()
-                );
-                return (
-                  <button
-                    key={app.packageName || app.name}
-                    type="button"
-                    disabled={added}
-                    onClick={() => handleAddCatalogOrDeviceApp(app)}
-                    className={`flex min-h-[60px] items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      added
-                        ? 'border-emerald-500/30 bg-emerald-500/8 opacity-75'
-                        : 'border-slate-200 bg-slate-50 hover:border-blue-500/50 dark:border-white/10 dark:bg-[#090C12] dark:hover:border-blue-500/50'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      {app.iconDataUrl ? (
-                        <img
-                          src={app.iconDataUrl}
-                          alt={app.name}
-                          referrerPolicy="no-referrer"
-                          className="h-9 w-9 shrink-0 rounded-lg bg-white object-cover"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
-                          style={{ backgroundColor: app.accent || '#2563EB' }}
-                        >
-                          {app.name.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{app.name}</p>
-                        <p className="truncate font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
-                          {app.packageName}
-                        </p>
-                      </div>
-                    </div>
-                    {added ? (
-                      <Check className="h-4 w-4 shrink-0 text-emerald-500" />
-                    ) : (
-                      <Plus className="h-4 w-4 shrink-0 text-blue-500" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Custom Package or Web URL Form */}
-            <form
-              onSubmit={handleCreateCustomShortcut}
-              className="mt-4 grid gap-2.5 border-t border-slate-200 pt-4 dark:border-white/10 sm:grid-cols-12"
-            >
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Uygulama adı"
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-3"
-              />
-              <input
-                type="text"
-                required
-                value={newUrlOrPkg}
-                onChange={(e) => setNewUrlOrPkg(e.target.value)}
-                placeholder="Paket (com.whatsapp) veya https://..."
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-5"
-              />
-              <select
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value as AppShortcut['category'])}
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs outline-none dark:border-white/10 dark:bg-[#090C12] sm:col-span-2"
-              >
-                <option value="Sosyal">Sosyal</option>
-                <option value="Müzik">Müzik</option>
-                <option value="Navigasyon">Navigasyon</option>
-                <option value="Video">Video</option>
-                <option value="Web">Web</option>
-              </select>
-              <button
-                type="submit"
-                className="min-h-[44px] rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 sm:col-span-2"
-              >
-                Ekle
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
