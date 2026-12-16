@@ -263,6 +263,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>Varsayılanlara Sıfırla</span>
             </button>
           </div>
+
+          <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/8 p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="font-semibold text-blue-600 dark:text-blue-400">
+              Android Auto Başlatıcıya Ekleme Adımları
+            </p>
+            <p className="mt-1">
+              1. Telefonda <strong>Android Auto → Sürüm</strong> bilgisine 10 kez dokunup Geliştirici Ayarları içinden <strong>Bilinmeyen Kaynaklar</strong>’ı açın.
+            </p>
+            <p className="mt-1">
+              2. Android 14+ sürümlerde başlatıcı listesinde görünmezse, indirdiğiniz <strong>ENDCAR.apk</strong> dosyasını <strong>KingInstaller</strong> (veya PC’den <code className="font-mono-tabular">adb install -i com.android.vending ENDCAR.apk</code>) ile kurun.
+            </p>
+          </div>
         </section>
       </div>
 

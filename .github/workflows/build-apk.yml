@@ -38,11 +38,11 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Android Auto Car App & WebKit dependencies
+      - name: Add Android Auto Car App, Projected, Media & WebKit dependencies
         run: |
           GRADLE="android/app/build.gradle"
           if ! grep -q "androidx.car.app:app" "$GRADLE"; then
-            sed -i 's|dependencies {|dependencies {\n    implementation "androidx.car.app:app:1.4.0"\n    implementation "androidx.webkit:webkit:1.12.1"|' "$GRADLE"
+            sed -i 's|dependencies {|dependencies {\n    implementation "androidx.car.app:app:1.4.0"\n    implementation "androidx.car.app:app-projected:1.4.0"\n    implementation "androidx.media:media:1.7.0"\n    implementation "androidx.webkit:webkit:1.12.1"|' "$GRADLE"
           fi
 
       - name: Apply ENDCAR logo to all Android launcher & splash icons
@@ -81,25 +81,35 @@ jobs:
             sed -i 's/#[0-9A-Fa-f]\{6\}/#FFFFFF/g' "$RES/values/ic_launcher_background.xml"
           fi
 
-      - name: Configure Android Auto Descriptor, Manifest, MainActivity & CarAppService
+      - name: Configure Android Auto Descriptor, Manifest, MainActivity, MediaService & CarAppService
         run: |
           RES="android/app/src/main/res"
           mkdir -p "$RES/xml"
           cat <<'EOF' > "$RES/xml/automotive_app_desc.xml"
           <?xml version="1.0" encoding="utf-8"?>
           <automotiveApp>
+              <uses name="media" />
               <uses name="template" />
+              <uses name="service" />
+              <uses name="projection" />
           </automotiveApp>
           EOF
 
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
           python3 - <<'PYEOF'
           with open("android/app/src/main/AndroidManifest.xml", "r", encoding="utf-8") as f:
               content = f.read()
 
           perms = '''    <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
               <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
               <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+              <queries>
+                  <package android:name="com.google.android.projection.gearhead" />
+                  <package android:name="com.google.android.projection.bumblebee" />
+                  <package android:name="com.android.vending" />
+                  <provider android:authorities="androidx.car.app.connection" />
+              </queries>
           '''
 
           if 'androidx.car.app.NAVIGATION_TEMPLATES' not in content:
@@ -117,16 +127,34 @@ jobs:
                       android:name="com.google.android.gms.car.application"
                       android:resource="@xml/automotive_app_desc" />
                   <meta-data
+                      android:name="com.google.android.gms.car.notification.SmallIcon"
+                      android:resource="@mipmap/ic_launcher" />
+                  <meta-data
+                      android:name="androidx.car.app.TintableAttributionIcon"
+                      android:resource="@mipmap/ic_launcher" />
+                  <meta-data
                       android:name="androidx.car.app.minCarApiLevel"
                       android:value="1" />
 
                   <service
                       android:name=".EndcarCarAppService"
                       android:exported="true"
+                      android:icon="@mipmap/ic_launcher"
                       android:label="ENDCAR">
                       <intent-filter>
                           <action android:name="androidx.car.app.CarAppService" />
                           <category android:name="androidx.car.app.category.NAVIGATION" />
+                          <category android:name="android.intent.category.APP_MAPS" />
+                      </intent-filter>
+                  </service>
+
+                  <service
+                      android:name=".EndcarMediaService"
+                      android:exported="true"
+                      android:icon="@mipmap/ic_launcher"
+                      android:label="ENDCAR Medya">
+                      <intent-filter>
+                          <action android:name="android.media.browse.MediaBrowserService" />
                       </intent-filter>
                   </service>
               </application>'''
@@ -189,6 +217,57 @@ jobs:
                   | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                   | View.SYSTEM_UI_FLAG_FULLSCREEN
               );
+            }
+          }
+          EOF
+
+          cat <<'EOF' > "$JAVA_DIR/EndcarMediaService.java"
+          package com.endcar.app;
+
+          import android.os.Bundle;
+          import android.support.v4.media.MediaBrowserCompat;
+          import android.support.v4.media.MediaDescriptionCompat;
+          import android.support.v4.media.session.MediaSessionCompat;
+          import androidx.annotation.NonNull;
+          import androidx.annotation.Nullable;
+          import androidx.media.MediaBrowserServiceCompat;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class EndcarMediaService extends MediaBrowserServiceCompat {
+            private MediaSessionCompat mediaSession;
+
+            @Override
+            public void onCreate() {
+              super.onCreate();
+              mediaSession = new MediaSessionCompat(this, "ENDCAR_MEDIA");
+              setSessionToken(mediaSession.getSessionToken());
+            }
+
+            @Override
+            public void onDestroy() {
+              if (mediaSession != null) {
+                mediaSession.release();
+              }
+              super.onDestroy();
+            }
+
+            @Nullable
+            @Override
+            public BrowserRoot onGetRoot(@NonNull String clientPackageName, int clientUid, @Nullable Bundle rootHints) {
+              return new BrowserRoot("endcar_root", null);
+            }
+
+            @Override
+            public void onLoadChildren(@NonNull String parentId, @NonNull Result<List<MediaBrowserCompat.MediaItem>> result) {
+              List<MediaBrowserCompat.MediaItem> items = new ArrayList<>();
+              MediaDescriptionCompat radioDesc = new MediaDescriptionCompat.Builder()
+                .setMediaId("endcar_radio")
+                .setTitle("ENDCAR Radyo ve Medya")
+                .setSubtitle("Tam ekran video ve radyo için araç ekranında ENDCAR'ı açın")
+                .build();
+              items.add(new MediaBrowserCompat.MediaItem(radioDesc, MediaBrowserCompat.MediaItem.FLAG_BROWSABLE));
+              result.sendResult(items);
             }
           }
           EOF
