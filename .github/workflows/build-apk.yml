@@ -195,8 +195,10 @@ jobs:
           cat <<'EOF' > "$JAVA_DIR/EndcarNativeBridge.java"
           package com.endcar.app;
 
+          import android.Manifest;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.SharedPreferences;
           import android.content.pm.PackageManager;
           import android.content.pm.ResolveInfo;
           import android.graphics.Bitmap;
@@ -204,7 +206,11 @@ jobs:
           import android.graphics.Color;
           import android.graphics.drawable.Drawable;
           import android.graphics.drawable.GradientDrawable;
+          import android.location.Location;
+          import android.location.LocationListener;
+          import android.location.LocationManager;
           import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
@@ -226,19 +232,34 @@ jobs:
           import android.webkit.WebViewClient;
           import android.widget.FrameLayout;
           import android.widget.TextView;
+          import androidx.annotation.NonNull;
           import androidx.annotation.Nullable;
+          import androidx.core.content.ContextCompat;
           import java.io.ByteArrayInputStream;
           import java.io.ByteArrayOutputStream;
+          import java.text.Collator;
           import java.util.ArrayList;
           import java.util.Collections;
+          import java.util.HashSet;
           import java.util.List;
           import java.util.Locale;
+          import java.util.Set;
           import org.json.JSONArray;
           import org.json.JSONObject;
 
           public class EndcarNativeBridge {
             public interface OverlayHost {
               ViewGroup getOverlayContainer();
+            }
+
+            public interface CarNavigator {
+              void navigateToHash(String hash);
+            }
+
+            private static volatile CarNavigator activeCarNavigator = null;
+
+            public static void setCarNavigator(@Nullable CarNavigator nav) {
+              activeCarNavigator = nav;
             }
 
             private final Context context;
@@ -248,6 +269,9 @@ jobs:
             private TextToSpeech tts;
             private boolean ttsReady = false;
             private SpeechRecognizer speechRecognizer;
+            private LocationManager locationManager;
+            private LocationListener gpsListener;
+            private boolean speedTrackingActive = false;
 
             private FrameLayout overlayWrapper;
             private WebView overlayWebView;
@@ -499,21 +523,135 @@ jobs:
             }
 
             @JavascriptInterface
+            public boolean isCarConnected() {
+              return activeCarNavigator != null;
+            }
+
+            @JavascriptInterface
+            public boolean openSpeedometerOnCar() {
+              CarNavigator nav = activeCarNavigator;
+              if (nav != null) {
+                nav.navigateToHash("#speedometer");
+                return true;
+              }
+              return false;
+            }
+
+            @JavascriptInterface
+            public void setSharedValue(String key, String value) {
+              if (key == null || key.isEmpty()) return;
+              try {
+                SharedPreferences prefs = context.getSharedPreferences("endcar_sync_prefs", Context.MODE_PRIVATE);
+                SharedPreferences.Editor ed = prefs.edit();
+                if (value == null || value.isEmpty()) {
+                  ed.remove(key);
+                } else {
+                  ed.putString(key, value);
+                }
+                ed.apply();
+              } catch (Exception ignored) {}
+            }
+
+            @JavascriptInterface
+            public String getSharedValue(String key) {
+              if (key == null || key.isEmpty()) return "";
+              try {
+                SharedPreferences prefs = context.getSharedPreferences("endcar_sync_prefs", Context.MODE_PRIVATE);
+                return prefs.getString(key, "");
+              } catch (Exception ignored) {
+                return "";
+              }
+            }
+
+            @JavascriptInterface
+            public void startSpeedTracking() {
+              mainHandler.post(() -> {
+                if (speedTrackingActive) return;
+                boolean hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                if (!hasFine && !hasCoarse) return;
+
+                try {
+                  if (locationManager == null) {
+                    locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+                  }
+                  if (locationManager == null) return;
+
+                  if (gpsListener == null) {
+                    gpsListener = new LocationListener() {
+                      @Override
+                      public void onLocationChanged(@NonNull Location loc) {
+                        try {
+                          JSONObject obj = new JSONObject();
+                          float spd = loc.hasSpeed() ? (loc.getSpeed() * 3.6f) : -1f;
+                          obj.put("speedKmh", spd);
+                          obj.put("lat", loc.getLatitude());
+                          obj.put("lng", loc.getLongitude());
+                          obj.put("bearing", loc.hasBearing() ? loc.getBearing() : -1f);
+                          obj.put("accuracy", loc.hasAccuracy() ? loc.getAccuracy() : 25f);
+                          obj.put("provider", loc.getProvider() != null ? loc.getProvider() : "gps");
+                          dispatchToJs("window.__endcarOnGpsUpdate && window.__endcarOnGpsUpdate(" + obj.toString() + ");");
+                        } catch (Exception ignored) {}
+                      }
+                      @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+                      @Override public void onProviderEnabled(@NonNull String provider) {}
+                      @Override public void onProviderDisabled(@NonNull String provider) {}
+                    };
+                  }
+
+                  if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 700L, 0f, gpsListener, Looper.getMainLooper());
+                    Location lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+                    if (lastGps != null) gpsListener.onLocationChanged(lastGps);
+                  }
+                  if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 5f, gpsListener, Looper.getMainLooper());
+                  }
+                  speedTrackingActive = true;
+                } catch (Exception ignored) {}
+              });
+            }
+
+            @JavascriptInterface
+            public void stopSpeedTracking() {
+              mainHandler.post(() -> {
+                speedTrackingActive = false;
+                if (locationManager != null && gpsListener != null) {
+                  try { locationManager.removeUpdates(gpsListener); } catch (Exception ignored) {}
+                }
+              });
+            }
+
+            @JavascriptInterface
             public String getInstalledApps() {
               JSONArray arr = new JSONArray();
               try {
                 PackageManager pm = context.getPackageManager();
                 Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
                 mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-                List<ResolveInfo> apps = pm.queryIntentActivities(mainIntent, 0);
-                Collections.sort(apps, new ResolveInfo.DisplayNameComparator(pm));
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PackageManager.MATCH_ALL : 0;
+                List<ResolveInfo> apps = pm.queryIntentActivities(mainIntent, flags);
+                if (apps == null || apps.isEmpty()) {
+                  apps = pm.queryIntentActivities(mainIntent, 0);
+                }
+                Collator trCollator = Collator.getInstance(new Locale("tr", "TR"));
+                Collections.sort(apps, (a, b) -> {
+                  CharSequence la = a.loadLabel(pm);
+                  CharSequence lb = b.loadLabel(pm);
+                  String sa = la != null ? la.toString() : a.activityInfo.packageName;
+                  String sb = lb != null ? lb.toString() : b.activityInfo.packageName;
+                  return trCollator.compare(sa, sb);
+                });
                 String ownPkg = context.getPackageName();
+                Set<String> seenPkgs = new HashSet<>();
                 int count = 0;
                 for (ResolveInfo info : apps) {
+                  if (info.activityInfo == null) continue;
                   String pkg = info.activityInfo.packageName;
-                  if (ownPkg.equals(pkg)) continue;
+                  if (ownPkg.equals(pkg) || seenPkgs.contains(pkg)) continue;
+                  seenPkgs.add(pkg);
                   CharSequence labelCs = info.loadLabel(pm);
-                  String label = labelCs != null ? labelCs.toString() : pkg;
+                  String label = labelCs != null ? labelCs.toString().trim() : pkg;
                   JSONObject obj = new JSONObject();
                   obj.put("name", label);
                   obj.put("packageName", pkg);
@@ -523,7 +661,7 @@ jobs:
                   }
                   arr.put(obj);
                   count++;
-                  if (count >= 120) break;
+                  if (count >= 450) break;
                 }
               } catch (Exception ignored) {}
               return arr.toString();
@@ -554,6 +692,10 @@ jobs:
 
             public void cleanup() {
               mainHandler.post(() -> {
+                speedTrackingActive = false;
+                if (locationManager != null && gpsListener != null) {
+                  try { locationManager.removeUpdates(gpsListener); } catch (Exception ignored) {}
+                }
                 if (overlayWebView != null) {
                   try { overlayWebView.stopLoading(); overlayWebView.destroy(); } catch (Exception ignored) {}
                   overlayWebView = null;
@@ -582,12 +724,12 @@ jobs:
             private static String drawableToBase64(Drawable drawable) {
               if (drawable == null) return null;
               try {
-                Bitmap bmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+                Bitmap bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bmp);
                 drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
                 drawable.draw(canvas);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                bmp.compress(Bitmap.CompressFormat.PNG, 85, baos);
+                bmp.compress(Bitmap.CompressFormat.PNG, 80, baos);
                 bmp.recycle();
                 return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
               } catch (Exception e) {
@@ -851,6 +993,7 @@ jobs:
           import androidx.webkit.WebViewAssetLoader;
           import java.io.ByteArrayInputStream;
           import java.io.InputStream;
+          import org.json.JSONObject;
 
           public class EndcarCarScreen extends Screen implements SurfaceCallback {
             private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -872,7 +1015,15 @@ jobs:
                   new Action.Builder()
                     .setTitle("Kokpit")
                     .setOnClickListener(() -> mainHandler.post(() -> {
-                      if (presentation != null) presentation.loadPath("");
+                      if (presentation != null) presentation.navigateHash("");
+                    }))
+                    .build()
+                )
+                .addAction(
+                  new Action.Builder()
+                    .setTitle("Hız")
+                    .setOnClickListener(() -> mainHandler.post(() -> {
+                      if (presentation != null) presentation.navigateHash("#speedometer");
                     }))
                     .build()
                 )
@@ -880,7 +1031,7 @@ jobs:
                   new Action.Builder()
                     .setTitle("YouTube")
                     .setOnClickListener(() -> mainHandler.post(() -> {
-                      if (presentation != null) presentation.loadPath("#youtube");
+                      if (presentation != null) presentation.navigateHash("#youtube");
                     }))
                     .build()
                 )
@@ -888,7 +1039,7 @@ jobs:
                   new Action.Builder()
                     .setTitle("Harita")
                     .setOnClickListener(() -> mainHandler.post(() -> {
-                      if (presentation != null) presentation.loadPath("#maps");
+                      if (presentation != null) presentation.navigateHash("#maps");
                     }))
                     .build()
                 )
@@ -927,6 +1078,11 @@ jobs:
                 if (virtualDisplay != null && virtualDisplay.getDisplay() != null) {
                   presentation = new EndcarPresentation(getCarContext(), virtualDisplay.getDisplay(), initialHash);
                   presentation.show();
+                  EndcarNativeBridge.setCarNavigator(hash -> mainHandler.post(() -> {
+                    if (presentation != null) {
+                      presentation.navigateHash(hash);
+                    }
+                  }));
                 }
               });
             }
@@ -955,6 +1111,7 @@ jobs:
             }
 
             private void releaseSurface() {
+              EndcarNativeBridge.setCarNavigator(null);
               if (presentation != null) {
                 try {
                   presentation.cleanup();
@@ -1084,6 +1241,21 @@ jobs:
                 }
                 if (webView != null) {
                   webView.loadUrl("https://appassets.androidplatform.net/index.html" + (hash == null ? "" : hash));
+                }
+              }
+
+              void navigateHash(String hash) {
+                if (nativeBridge != null) {
+                  nativeBridge.closeFullWebPage();
+                }
+                String target = hash == null ? "" : hash;
+                if (webView != null && webView.getUrl() != null && webView.getUrl().contains("appassets.androidplatform.net")) {
+                  webView.evaluateJavascript(
+                    "window.__endcarOnCarNavigate && window.__endcarOnCarNavigate(" + JSONObject.quote(target) + ");",
+                    null
+                  );
+                } else {
+                  loadPath(target);
                 }
               }
 

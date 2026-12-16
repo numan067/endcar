@@ -1,5 +1,7 @@
 export type EndcarTab =
   | 'cockpit'
+  | 'speedometer'
+  | 'phone-apps'
   | 'youtube'
   | 'ytmusic'
   | 'tv'

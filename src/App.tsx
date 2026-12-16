@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Gauge,
   Grid2x2,
   Home,
   MapPin,
@@ -10,6 +11,7 @@ import {
   Play,
   Radio as RadioIcon,
   Settings,
+  Smartphone,
   Tv,
   X,
   Youtube,
@@ -22,6 +24,7 @@ import {
   FALLBACK_RADIO_STATIONS,
 } from './data/defaults';
 import { useAudioEngine } from './hooks/useAudioEngine';
+import { useGpsTelemetry } from './hooks/useGpsTelemetry';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { AppsLauncherView } from './components/AppsLauncherView';
 import { CockpitHomeView } from './components/CockpitHomeView';
@@ -29,9 +32,10 @@ import { EndamAssistantModal } from './components/EndamAssistantModal';
 import { LiveTvView } from './components/LiveTvView';
 import { MapParkingView } from './components/MapParkingView';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { PhoneAppPickerModal } from './components/PhoneAppPickerModal';
+import { PhoneAppsPickerView } from './components/PhoneAppsPickerView';
 import { RadioView } from './components/RadioView';
 import { SettingsCategory, SettingsView } from './components/SettingsView';
+import { SpeedometerMapView } from './components/SpeedometerMapView';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
 import { YouTubeView } from './components/YouTubeView';
 import type {
@@ -46,9 +50,12 @@ import type {
 } from './types/endcar';
 import {
   closeNativeFullWebPage,
+  getNativeSharedValue,
   isAndroidApkBridgeAvailable,
   launchPhonePackageOrUrl,
   openMapNavigation,
+  openSpeedometerOnCarDisplay,
+  setNativeSharedValue,
   speakTurkish,
 } from './utils/nativeBridge';
 import { buildWelcomeGreeting } from './utils/turkish';
@@ -66,6 +73,8 @@ const STORAGE_KEYS = {
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
+    const shared = getNativeSharedValue(key);
+    if (shared) return JSON.parse(shared) as T;
     const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
@@ -73,9 +82,21 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function writeStorage(key: string, value: unknown): void {
+  try {
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    setNativeSharedValue(key, serialized);
+  } catch {
+    // ignore
+  }
+}
+
 function parseHashTab(): EndcarTab {
   const h = window.location.hash.replace('#', '');
   if (
+    h === 'speedometer' ||
+    h === 'phone-apps' ||
     h === 'youtube' ||
     h === 'ytmusic' ||
     h === 'tv' ||
@@ -91,6 +112,8 @@ function parseHashTab(): EndcarTab {
 
 const TAB_LABELS: Record<EndcarTab, string> = {
   cockpit: 'Ana ekran',
+  speedometer: 'Hız Göstergesi',
+  'phone-apps': 'Araç Uygulamaları',
   youtube: 'YouTube',
   ytmusic: 'YT Müzik',
   tv: 'Canlı TV',
@@ -104,13 +127,25 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<EndcarTab>(parseHashTab);
   const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('root');
   const [assistantModalOpen, setAssistantModalOpen] = useState(false);
-  const [phonePickerOpen, setPhonePickerOpen] = useState(false);
   const [welcomeBanner, setWelcomeBanner] = useState<string | null>(null);
 
   useEffect(() => {
     const onHashChange = () => setActiveTab(parseHashTab());
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.__endcarOnCarNavigate = (hash: string) => {
+      const clean = (hash || '').replace('#', '') as EndcarTab;
+      if (clean) {
+        window.location.hash = `#${clean}`;
+        setActiveTab(clean);
+      } else {
+        window.location.hash = '';
+        setActiveTab('cockpit');
+      }
+    };
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      delete window.__endcarOnCarNavigate;
+    };
   }, []);
 
   const [settings, setSettings] = useState<EndcarSettings>(() => ({
@@ -153,34 +188,28 @@ export default function App() {
 
   const [activeTvChannel, setActiveTvChannel] = useState<TvChannel>(allTvChannels[0]);
   const audio = useAudioEngine();
+  const telemetry = useGpsTelemetry();
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const assistantHistoryRef = useRef<AssistantTurn[]>([]);
 
   const updateProfile = useCallback((patch: Partial<DriverProfile>) => {
     setProfile((prev) => {
       const next = { ...prev, ...patch };
-      try {
-        localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      writeStorage(STORAGE_KEYS.profile, next);
       return next;
     });
   }, []);
 
   const saveParkingSpot = useCallback((spot: ParkingSpot) => {
     setParkingSpot(spot);
-    try {
-      localStorage.setItem(STORAGE_KEYS.parking, JSON.stringify(spot));
-    } catch {
-      // ignore
-    }
+    writeStorage(STORAGE_KEYS.parking, spot);
   }, []);
 
   const clearParkingSpot = useCallback(() => {
     setParkingSpot(null);
     try {
       localStorage.removeItem(STORAGE_KEYS.parking);
+      setNativeSharedValue(STORAGE_KEYS.parking, '');
     } catch {
       // ignore
     }
@@ -224,6 +253,11 @@ export default function App() {
     },
     [audio]
   );
+
+  const handleOpenSpeedometer = useCallback(() => {
+    openSpeedometerOnCarDisplay();
+    navigateTo('speedometer');
+  }, [navigateTo]);
 
   const handleParkHereQuick = useCallback(() => {
     const saveFallbackOrGps = (lat: number, lng: number, acc?: number) => {
@@ -342,9 +376,13 @@ export default function App() {
         navigateTo('maps');
         return 'Henüz kayıtlı park konumu yok. Park ettiğinizde Park Ettim diyebilirsiniz.';
       }
-      if (cmd.includes('uygulama ekle') || cmd.includes('telefondan uygulama')) {
-        setPhonePickerOpen(true);
-        return 'Telefondan uygulama ekleme ekranı açılıyor.';
+      if (cmd.includes('uygulama ekle') || cmd.includes('araç uygulamaları') || cmd.includes('telefondan uygulama')) {
+        navigateTo('phone-apps');
+        return 'Araç uygulamaları seçim ekranı açılıyor.';
+      }
+      if (cmd.includes('hız göstergesi') || cmd.includes('hızımı göster') || cmd.includes('hız ekranı')) {
+        handleOpenSpeedometer();
+        return 'Tam ekran hız göstergesi ve harita açılıyor.';
       }
       if (cmd === 'youtube' || cmd === 'youtube aç') {
         navigateTo('youtube');
@@ -477,11 +515,7 @@ export default function App() {
       document.body.style.backgroundColor = '#F4F6F9';
     }
     root.style.fontSize = `${Math.round(settings.uiScale * 16)}px`;
-    try {
-      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
-    } catch {
-      // ignore
-    }
+    writeStorage(STORAGE_KEYS.settings, settings);
   }, [settings]);
 
   useEffect(() => {
@@ -661,11 +695,7 @@ export default function App() {
   const handleAddShortcut = (shortcut: AppShortcut) => {
     setCustomShortcuts((prev) => {
       const next = [shortcut, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEYS.customApps, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      writeStorage(STORAGE_KEYS.customApps, next);
       return next;
     });
   };
@@ -673,11 +703,7 @@ export default function App() {
   const handleRemoveShortcut = (id: string) => {
     setCustomShortcuts((prev) => {
       const next = prev.filter((a) => a.id !== id);
-      try {
-        localStorage.setItem(STORAGE_KEYS.customApps, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      writeStorage(STORAGE_KEYS.customApps, next);
       return next;
     });
   };
@@ -702,16 +728,19 @@ export default function App() {
 
   const oemRailItems: Array<{ id: EndcarTab; label: string; icon: typeof Home }> = [
     { id: 'cockpit', label: 'Kokpit', icon: Home },
+    { id: 'speedometer', label: 'Hız', icon: Gauge },
+    { id: 'phone-apps', label: 'Telefon', icon: Smartphone },
     { id: 'youtube', label: 'YouTube', icon: Youtube },
     { id: 'ytmusic', label: 'YT Müzik', icon: Music2 },
     { id: 'tv', label: 'Canlı TV', icon: Tv },
     { id: 'radio', label: 'Radyo', icon: RadioIcon },
     { id: 'maps', label: 'Harita', icon: MapPin },
-    { id: 'apps', label: 'Uygulama', icon: Grid2x2 },
+    { id: 'apps', label: 'Araçlar', icon: Grid2x2 },
     { id: 'settings', label: 'Ayarlar', icon: Settings },
   ];
 
   const isCockpit = activeTab === 'cockpit';
+  const isSpeedometer = activeTab === 'speedometer';
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F4F6F9] text-slate-900 transition-colors dark:bg-[#090C12] dark:text-slate-100">
@@ -744,7 +773,11 @@ export default function App() {
       <div className="mx-auto flex w-full max-w-[1440px]">
         <aside
           aria-label="Araç menü çubuğu"
-          className="hidden w-[80px] shrink-0 flex-col items-center gap-2 border-r border-slate-200 bg-white/70 py-4 dark:border-white/8 dark:bg-[#0B0F17] lg:flex"
+          className={
+            isSpeedometer
+              ? 'hidden'
+              : 'hidden w-[76px] shrink-0 flex-col items-center gap-1.5 border-r border-slate-200 bg-white/70 py-3 dark:border-white/8 dark:bg-[#0B0F17] lg:flex'
+          }
         >
           {oemRailItems.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
@@ -752,14 +785,14 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => navigateTo(id)}
-                className={`flex h-15 w-15 flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                onClick={() => (id === 'speedometer' ? handleOpenSpeedometer() : navigateTo(id))}
+                className={`flex h-13 w-14 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
                     : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white'
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className="h-4 w-4" />
                 <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
                   {label}
                 </span>
@@ -770,12 +803,14 @@ export default function App() {
 
         {/* Main View Area */}
         <main
-          className={`min-w-0 flex-1 overflow-x-hidden px-3 pt-3 sm:px-5 sm:pt-4 ${
-            isCockpit ? 'pb-6' : 'pb-24'
+          className={`min-w-0 flex-1 overflow-x-hidden ${
+            isSpeedometer
+              ? 'p-2 sm:p-3'
+              : `px-3 pt-3 sm:px-5 sm:pt-4 ${isCockpit ? 'pb-6' : 'pb-24'}`
           }`}
         >
           {/* Persistent Sub-page Top Return Bar */}
-          {!isCockpit && (
+          {!isCockpit && !isSpeedometer && (
             <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#11151E]">
               <button
                 type="button"
@@ -873,11 +908,34 @@ export default function App() {
               currentStation={audio.currentStation}
               isRadioPlaying={audio.isPlaying}
               customShortcuts={customShortcuts}
+              speedKmh={telemetry.speedKmh}
+              gpsActive={telemetry.gpsActive}
+              gpsStatusText={telemetry.gpsStatusText}
               onNavigate={navigateTo}
               onOpenAssistant={() => setAssistantModalOpen(true)}
-              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
+              onOpenPhoneAppPicker={() => navigateTo('phone-apps')}
+              onOpenSpeedometer={handleOpenSpeedometer}
               onParkHereQuick={handleParkHereQuick}
               onSpeakWelcome={() => speakGreetingAnnouncement()}
+            />
+          )}
+
+          {activeTab === 'speedometer' && (
+            <SpeedometerMapView
+              theme={settings.theme}
+              telemetry={telemetry}
+              preferredMapApp={settings.preferredMapApp}
+              parkingSpot={parkingSpot}
+              onParkHereQuick={handleParkHereQuick}
+              onReturnCockpit={() => navigateTo('cockpit')}
+            />
+          )}
+
+          {activeTab === 'phone-apps' && (
+            <PhoneAppsPickerView
+              shortcuts={allShortcuts}
+              onAddShortcut={handleAddShortcut}
+              onRemoveShortcut={handleRemoveShortcut}
             />
           )}
 
@@ -967,7 +1025,7 @@ export default function App() {
             <AppsLauncherView
               shortcuts={allShortcuts}
               onRemoveShortcut={handleRemoveShortcut}
-              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
+              onOpenPhoneAppPicker={() => navigateTo('phone-apps')}
             />
           )}
 
@@ -985,7 +1043,7 @@ export default function App() {
               onSpeakWelcome={() => speakGreetingAnnouncement()}
               onBandGainChange={audio.setBandGain}
               onApplyPreset={audio.applyPreset}
-              onOpenPhoneAppPicker={() => setPhonePickerOpen(true)}
+              onOpenPhoneAppPicker={() => navigateTo('phone-apps')}
               onRemoveShortcut={handleRemoveShortcut}
               onResetAll={handleResetAll}
             />
@@ -993,8 +1051,8 @@ export default function App() {
         </main>
       </div>
 
-      {/* Screenshot 2 Persistent Bottom [Sayfa Adı] [🏠 Kokpit] Bar on Every Sub-view */}
-      {!isCockpit && (
+      {/* Persistent Bottom [Sayfa Adı] [🏠 Kokpit] Bar on Every Sub-view (except full-screen speedometer) */}
+      {!isCockpit && !isSpeedometer && (
         <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 lg:pl-[92px]">
           <div className="mx-auto flex max-w-[1440px] items-center gap-2.5">
             <button
@@ -1025,15 +1083,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Telefondan Uygulama Ekleme Modal */}
-      <PhoneAppPickerModal
-        isOpen={phonePickerOpen}
-        shortcuts={allShortcuts}
-        onClose={() => setPhonePickerOpen(false)}
-        onAddShortcut={handleAddShortcut}
-        onRemoveShortcut={handleRemoveShortcut}
-      />
 
       {/* Endam Conversational Voice Assistant Modal */}
       <EndamAssistantModal

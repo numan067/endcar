@@ -10,6 +10,21 @@ export interface EndcarAndroidBridge {
   openExternalUrl?: (url: string) => void;
   openFullWebPage?: (url: string, adBlock: boolean) => void;
   closeFullWebPage?: () => void;
+  startSpeedTracking?: () => void;
+  stopSpeedTracking?: () => void;
+  openSpeedometerOnCar?: () => boolean;
+  isCarConnected?: () => boolean;
+  setSharedValue?: (key: string, value: string) => void;
+  getSharedValue?: (key: string) => string;
+}
+
+export interface NativeGpsPayload {
+  speedKmh: number;
+  lat: number;
+  lng: number;
+  bearing: number;
+  accuracy: number;
+  provider?: string;
 }
 
 declare global {
@@ -17,11 +32,49 @@ declare global {
     EndcarBridge?: EndcarAndroidBridge;
     __endcarOnVoiceResult?: (transcript: string) => void;
     __endcarOnVoiceError?: (reason: string) => void;
+    __endcarOnGpsUpdate?: (payload: NativeGpsPayload) => void;
+    __endcarOnCarNavigate?: (hash: string) => void;
   }
 }
 
 export function isAndroidApkBridgeAvailable(): boolean {
   return typeof window !== 'undefined' && typeof window.EndcarBridge !== 'undefined';
+}
+
+export function isAndroidAutoCarConnected(): boolean {
+  try {
+    return Boolean(window.EndcarBridge?.isCarConnected?.());
+  } catch {
+    return false;
+  }
+}
+
+export function openSpeedometerOnCarDisplay(): boolean {
+  try {
+    if (window.EndcarBridge?.openSpeedometerOnCar) {
+      return Boolean(window.EndcarBridge.openSpeedometerOnCar());
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function setNativeSharedValue(key: string, value: string): void {
+  try {
+    window.EndcarBridge?.setSharedValue?.(key, value);
+  } catch {
+    // ignore
+  }
+}
+
+export function getNativeSharedValue(key: string): string | null {
+  try {
+    const val = window.EndcarBridge?.getSharedValue?.(key);
+    return val ? val : null;
+  } catch {
+    return null;
+  }
 }
 
 export function canUseNativeFullWebPage(): boolean {
@@ -137,17 +190,15 @@ export function openMapNavigation(
 ): void {
   if (provider === 'yandex') {
     const yandexUrl = `https://yandex.com.tr/harita/?rtext=~${lat},${lng}&rtt=${mode === 'walking' ? 'pd' : 'auto'}`;
-    if (window.EndcarBridge?.launchApp) {
+    if (window.EndcarBridge?.launchApp && window.EndcarBridge?.openExternalUrl) {
       const naviDeepUrl = `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lng}`;
       try {
-        if (window.EndcarBridge.openExternalUrl) {
-          // Try Yandex Maps/Navi package first if installed, otherwise full Yandex web map
-          const openedPkg = window.EndcarBridge.launchApp('ru.yandex.yandexnavi') ||
-            window.EndcarBridge.launchApp('ru.yandex.yandexmaps');
-          if (openedPkg) {
-            window.EndcarBridge.openExternalUrl(naviDeepUrl);
-            return;
-          }
+        const openedPkg =
+          window.EndcarBridge.launchApp('ru.yandex.yandexnavi') ||
+          window.EndcarBridge.launchApp('ru.yandex.yandexmaps');
+        if (openedPkg) {
+          window.EndcarBridge.openExternalUrl(naviDeepUrl);
+          return;
         }
       } catch {
         // fallback to web URL

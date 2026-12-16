@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Compass,
   Fuel,
+  Gauge,
   Globe,
   Grid2x2,
   Home,
@@ -26,6 +27,7 @@ import type {
   RadioStation,
 } from '../types/endcar';
 import {
+  isAndroidAutoCarConnected,
   launchPhonePackageOrUrl,
   openMapHomeOrSearch,
   openMapNavigation,
@@ -41,9 +43,13 @@ interface CockpitHomeViewProps {
   currentStation: RadioStation | null;
   isRadioPlaying: boolean;
   customShortcuts: AppShortcut[];
+  speedKmh: number;
+  gpsActive: boolean;
+  gpsStatusText: string;
   onNavigate: (tab: EndcarTab) => void;
   onOpenAssistant: () => void;
   onOpenPhoneAppPicker: () => void;
+  onOpenSpeedometer: () => void;
   onParkHereQuick: () => void;
   onSpeakWelcome: () => void;
 }
@@ -67,16 +73,25 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   currentStation,
   isRadioPlaying,
   customShortcuts,
+  speedKmh,
+  gpsActive,
+  gpsStatusText,
   onNavigate,
   onOpenAssistant,
   onOpenPhoneAppPicker,
+  onOpenSpeedometer,
   onParkHereQuick,
   onSpeakWelcome,
 }) => {
   const [now, setNow] = useState(() => new Date());
+  const [carConnected, setCarConnected] = useState(false);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
+    const id = window.setInterval(() => {
+      setNow(new Date());
+      setCarConnected(isAndroidAutoCarConnected());
+    }, 1000);
+    setCarConnected(isAndroidAutoCarConnected());
     return () => window.clearInterval(id);
   }, []);
 
@@ -122,7 +137,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       gradientClass:
         'from-amber-900/35 via-[#181512] to-[#111319] dark:from-[#3A2B16]/75 dark:via-[#1B1712] dark:to-[#12141A]',
       iconBgClass: 'bg-amber-600/30 text-amber-300 border-amber-500/30',
-      icon: <Tv className="h-5 w-5" />,
+      icon: <Tv className="h-4 w-4" />,
       onClick: () => onNavigate('tv'),
     },
     {
@@ -132,7 +147,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       gradientClass:
         'from-rose-950/50 via-[#1E1316] to-[#121319] dark:from-[#43191D]/80 dark:via-[#1E1417] dark:to-[#12141A]',
       iconBgClass: 'bg-red-600/30 text-red-400 border-red-500/30',
-      icon: <Youtube className="h-5 w-5" />,
+      icon: <Youtube className="h-4 w-4" />,
       onClick: () => onNavigate('youtube'),
     },
     {
@@ -142,17 +157,17 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       gradientClass:
         'from-slate-800/60 via-[#181920] to-[#12141A] dark:from-[#2B2D36]/80 dark:via-[#181A22] dark:to-[#12141A]',
       iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
-      icon: <Music2 className="h-5 w-5" />,
+      icon: <Music2 className="h-4 w-4" />,
       onClick: () => onNavigate('ytmusic'),
     },
     {
       id: 'phone-apps',
-      title: 'Uygulama Ekle',
-      subtitle: 'Telefondan araç ekranına',
+      title: 'Araç Uygulamaları',
+      subtitle: 'Telefondan uygulama seç',
       gradientClass:
         'from-cyan-950/55 via-[#121B22] to-[#11141B] dark:from-[#163644]/80 dark:via-[#131E26] dark:to-[#11141A]',
       iconBgClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/30',
-      icon: <Smartphone className="h-5 w-5" />,
+      icon: <Smartphone className="h-4 w-4" />,
       onClick: onOpenPhoneAppPicker,
     },
     {
@@ -164,7 +179,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       gradientClass:
         'from-emerald-950/50 via-[#121D1A] to-[#11141A] dark:from-[#163A2E]/80 dark:via-[#121E1A] dark:to-[#11141A]',
       iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
-      icon: <RadioIcon className="h-5 w-5" />,
+      icon: <RadioIcon className="h-4 w-4" />,
       onClick: () => onNavigate('radio'),
     },
     {
@@ -176,9 +191,9 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
       icon:
         preferredMapApp === 'yandex' ? (
-          <Compass className="h-5 w-5" />
+          <Compass className="h-4 w-4" />
         ) : (
-          <Navigation className="h-5 w-5" />
+          <Navigation className="h-4 w-4" />
         ),
       onClick: () => onNavigate('maps'),
     },
@@ -187,11 +202,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       title: 'Arabam Nerede',
       subtitle: parkingSpot
         ? `Park: ${parkingSpot.savedAt} · Konumu aç`
-        : 'Önce Park Ettim ile kaydet',
+        : 'Park Ettim ile kaydet',
       gradientClass:
         'from-green-950/50 via-[#121D15] to-[#11141A] dark:from-[#183C22]/80 dark:via-[#132018] dark:to-[#11141A]',
       iconBgClass: 'bg-green-600/30 text-green-300 border-green-500/30',
-      icon: <MapPin className="h-5 w-5" />,
+      icon: <MapPin className="h-4 w-4" />,
       onClick: handleWhereIsMyCar,
     },
     {
@@ -201,17 +216,17 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       gradientClass:
         'from-teal-950/50 via-[#121C1B] to-[#11141A] dark:from-[#163932]/75 dark:via-[#131E1C] dark:to-[#11141A]',
       iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
-      icon: <MessageCircle className="h-5 w-5" />,
+      icon: <MessageCircle className="h-4 w-4" />,
       onClick: () => launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/'),
     },
     {
       id: 'apps-hub',
-      title: 'Uygulamalar',
-      subtitle: 'Sosyal medya & Web',
+      title: 'Araçlar',
+      subtitle: 'Sosyal medya & hesap',
       gradientClass:
         'from-indigo-950/50 via-[#161522] to-[#11141A] dark:from-[#262148]/80 dark:via-[#181726] dark:to-[#11141A]',
       iconBgClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/30',
-      icon: <Grid2x2 className="h-5 w-5" />,
+      icon: <Grid2x2 className="h-4 w-4" />,
       onClick: () => onNavigate('apps'),
     },
   ];
@@ -228,10 +243,10 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         src={sc.iconDataUrl}
         alt={sc.name}
         referrerPolicy="no-referrer"
-        className="h-6 w-6 rounded-lg object-cover"
+        className="h-5 w-5 rounded-md object-cover"
       />
     ) : (
-      <Globe className="h-5 w-5" />
+      <Globe className="h-4 w-4" />
     ),
     onClick: () => launchPhonePackageOrUrl(sc.packageName, sc.url),
   }));
@@ -239,34 +254,34 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   const allCards = [...cards, ...userPhoneCards];
 
   return (
-    <div className="flex w-full max-w-full flex-col gap-3.5 overflow-x-hidden">
-      {/* Compact Top Bar matching Screenshot 1 */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 dark:border-white/8 dark:bg-[#11151E] sm:px-4">
+    <div className="flex w-full max-w-full flex-col gap-2.5 overflow-x-hidden">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 dark:border-white/8 dark:bg-[#11151E] sm:px-3.5">
         <button
           type="button"
           onClick={onSpeakWelcome}
           className="min-w-0 flex-1 text-left"
           title="Karşılama anonsunu dinle"
         >
-          <p className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-white sm:text-lg">
+          <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
             {greetingLine}
           </p>
-          <p className="truncate text-[11px] capitalize text-slate-500 dark:text-slate-400">
+          <p className="truncate text-[10px] capitalize text-slate-500 dark:text-slate-400">
             {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
           </p>
         </button>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span className="font-mono-tabular pr-1 text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="font-mono-tabular pr-0.5 text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
             {timeString}
           </span>
 
           <button
             type="button"
             onClick={onOpenPhoneAppPicker}
-            aria-label="Telefondan uygulama ekle"
-            title="Telefondan Uygulama Ekle"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
+            aria-label="Araç Uygulamaları"
+            title="Araç Uygulamaları"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
           >
             <Smartphone className="h-4 w-4" />
           </button>
@@ -276,7 +291,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
             onClick={() => onNavigate('settings')}
             aria-label="Ayarlar"
             title="Ayarlar"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
           >
             <Settings className="h-4 w-4" />
           </button>
@@ -286,7 +301,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
             onClick={onOpenAssistant}
             aria-label="Endam Sesli Asistan"
             title={voiceAlwaysOn ? 'Endam Sürekli Açık' : 'Endam Sesli Asistan'}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
               isListening
                 ? 'border-amber-400 bg-amber-500 text-white shadow-md shadow-amber-500/30'
                 : voiceAlwaysOn
@@ -299,31 +314,57 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         </div>
       </div>
 
-      {/* OEM Tinted Card Grid matching Screenshot 1 */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+      {/* Slim Line-Card Speedometer Strip */}
+      <button
+        type="button"
+        onClick={onOpenSpeedometer}
+        className="flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-left transition-colors hover:border-blue-500/45 active:scale-[0.99] dark:border-white/10 dark:bg-[#11151E]"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600/15 text-blue-500 dark:text-blue-400">
+            <Gauge className="h-4 w-4" />
+          </div>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="font-mono-tabular text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+              {gpsActive ? speedKmh : 0} km/s
+            </span>
+            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {carConnected ? 'Android Auto bağlı · Araçta aç' : `${gpsStatusText} · Hız ve Harita`}
+            </span>
+          </div>
+        </div>
+
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white">
+          <span>Göster</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </span>
+      </button>
+
+      {/* Compact OEM Tinted Card Grid */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {allCards.map((card) => (
           <button
             key={card.id}
             type="button"
             onClick={card.onClick}
-            className={`group flex min-h-[122px] min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-gradient-to-b p-3.5 text-left transition-transform active:scale-[0.98] dark:border-white/10 ${card.gradientClass}`}
+            className={`group flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-gradient-to-b p-2.5 text-left transition-transform active:scale-[0.98] dark:border-white/10 ${card.gradientClass}`}
           >
-            <div className="flex w-full items-center justify-between gap-2">
+            <div className="flex w-full items-center justify-between gap-1.5">
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${card.iconBgClass}`}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${card.iconBgClass}`}
               >
                 {card.icon}
               </div>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/12 bg-black/25 text-slate-300 transition-colors group-hover:text-white">
-                <ChevronRight className="h-3.5 w-3.5" />
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/12 bg-black/25 text-slate-300 transition-colors group-hover:text-white">
+                <ChevronRight className="h-3 w-3" />
               </span>
             </div>
 
-            <div className="mt-3 min-w-0 w-full">
-              <p className="truncate text-sm font-bold tracking-tight text-white sm:text-base">
+            <div className="mt-1.5 min-w-0 w-full">
+              <p className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
                 {card.title}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-slate-300/85">
+              <p className="truncate text-[10px] text-slate-300/80">
                 {card.subtitle}
               </p>
             </div>
@@ -331,16 +372,16 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         ))}
       </div>
 
-      {/* Bottom 5-Action Quick Dock matching Screenshot 1 */}
-      <div className="grid grid-cols-5 gap-2 pt-1">
+      {/* Compact 5-Action Quick Dock */}
+      <div className="grid grid-cols-5 gap-1.5 pt-0.5">
         <button
           type="button"
           onClick={onSpeakWelcome}
-          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
           title="Karşılama"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-            <Home className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+            <Home className="h-3.5 w-3.5" />
           </span>
           <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
             Kokpit
@@ -350,11 +391,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         <button
           type="button"
           onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
-          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
           title="Yakın akaryakıt"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-            <Fuel className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+            <Fuel className="h-3.5 w-3.5" />
           </span>
           <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
             Yakıt
@@ -364,10 +405,10 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         <button
           type="button"
           onClick={onParkHereQuick}
-          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
           title="Mevcut konumu park yeri olarak kaydet"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-xs font-extrabold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-[11px] font-extrabold">
             P
           </span>
           <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
@@ -378,11 +419,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         <button
           type="button"
           onClick={handleWhereIsMyCar}
-          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
+          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
           title="Kayıtlı park konumunu haritada aç"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
-            <MapPin className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
+            <MapPin className="h-3.5 w-3.5" />
           </span>
           <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
             Arabam
@@ -392,11 +433,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         <button
           type="button"
           onClick={onOpenAssistant}
-          className="flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
+          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
           title="Endam Asistan"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
-            <Mic className="h-4 w-4" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
+            <Mic className="h-3.5 w-3.5" />
           </span>
           <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
             Endam
@@ -404,24 +445,24 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         </button>
       </div>
 
-      {/* Bottom Pill Bar matching Screenshot 1 */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex min-h-[46px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 dark:border-white/12 dark:bg-[#12161F]">
-          <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+      {/* Bottom Bar */}
+      <div className="flex items-center gap-2">
+        <div className="flex min-h-[42px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 dark:border-white/12 dark:bg-[#12161F]">
+          <span className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
             Ana ekran
           </span>
           <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {mapSubtitle} · {customShortcuts.length} özel uygulama
+            {mapSubtitle} · {customShortcuts.length} özel
           </span>
         </div>
         <button
           type="button"
           onClick={onOpenPhoneAppPicker}
-          aria-label="Telefondan Uygulama Ekle"
-          title="Telefondan Uygulama Ekle"
-          className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#12161F] dark:text-white"
+          aria-label="Araç Uygulamaları"
+          title="Araç Uygulamaları"
+          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#12161F] dark:text-white"
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-4 w-4" />
         </button>
       </div>
     </div>
