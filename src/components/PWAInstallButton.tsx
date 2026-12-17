@@ -3,7 +3,7 @@ import { Download, WifiOff, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
-export const ENDCAR_LOGO_SRC = '/assets/aistudio/1797375044048_6e6c06a7.jpg';
+export const ENDCAR_LOGO_SRC = '/endcar-logo-transparent.png';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -54,7 +54,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
                   src={ENDCAR_LOGO_SRC}
                   alt="ENDCAR logosu"
                   referrerPolicy="no-referrer"
-                  className="h-12 w-12 shrink-0 rounded-xl object-cover bg-white p-0.5"
+                  className="h-12 w-12 shrink-0 object-contain"
                 />
                 <div>
                   <h3 id="pwa-install-title" className="text-base font-semibold">

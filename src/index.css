@@ -66,6 +66,10 @@ input[type="range"].endcar-slider::-webkit-slider-thumb:active {
   background: #090c12;
 }
 
+.dark .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%);
+}
+
 /* Subtle scrollbar for cockpit lists */
 ::-webkit-scrollbar {
   width: 6px;

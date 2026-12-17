@@ -662,7 +662,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 src={ENDCAR_LOGO_SRC}
                 alt="ENDCAR"
                 referrerPolicy="no-referrer"
-                className="h-10 w-10 rounded-xl bg-white object-cover p-0.5"
+                className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(37,99,235,0.4)]"
               />
               <div>
                 <p className="text-sm font-semibold">ENDCAR Web Uygulaması</p>

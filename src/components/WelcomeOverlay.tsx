@@ -38,7 +38,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
             src={ENDCAR_LOGO_SRC}
             alt="ENDCAR"
             referrerPolicy="no-referrer"
-            className="h-16 w-16 shrink-0 rounded-2xl bg-white object-cover p-1 shadow-lg"
+            className="h-16 w-16 shrink-0 object-contain drop-shadow-[0_4px_12px_rgba(37,99,235,0.45)]"
           />
           <div>
             <p className="text-xs font-medium text-blue-400">Akıllı Araç Kokpiti</p>

@@ -401,7 +401,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
               src={ENDCAR_LOGO_SRC}
               alt="ENDCAR"
               referrerPolicy="no-referrer"
-              className="h-8 w-8 shrink-0 rounded-lg bg-white object-cover p-0.5"
+              className="h-8 w-8 shrink-0 object-contain"
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{fullscreenApp.name}</p>

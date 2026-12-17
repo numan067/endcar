@@ -449,7 +449,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 src={ENDCAR_LOGO_SRC}
                 alt="ENDCAR"
                 referrerPolicy="no-referrer"
-                className="h-7 w-7 shrink-0 rounded-lg bg-white object-cover p-0.5"
+                className="h-7 w-7 shrink-0 object-contain"
               />
               <p className="truncate text-sm font-semibold">{activeVideo.title}</p>
             </div>

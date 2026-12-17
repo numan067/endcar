@@ -12,7 +12,6 @@ import {
   Mic,
   Music2,
   Navigation,
-  Plus,
   Radio as RadioIcon,
   Settings,
   Smartphone,
@@ -33,6 +32,7 @@ import {
   openMapNavigation,
 } from '../utils/nativeBridge';
 import { formatTurkishGenitive } from '../utils/turkish';
+import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface CockpitHomeViewProps {
   driverName: string;
@@ -255,20 +255,28 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
 
   return (
     <div className="flex w-full max-w-full flex-col gap-2.5 overflow-x-hidden">
-      {/* Compact Header */}
+      {/* Compact Header with Transparent Floating ENDCAR Logo */}
       <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 dark:border-white/8 dark:bg-[#11151E] sm:px-3.5">
         <button
           type="button"
           onClick={onSpeakWelcome}
-          className="min-w-0 flex-1 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
           title="Karşılama anonsunu dinle"
         >
-          <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
-            {greetingLine}
-          </p>
-          <p className="truncate text-[10px] capitalize text-slate-500 dark:text-slate-400">
-            {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
-          </p>
+          <img
+            src={ENDCAR_LOGO_SRC}
+            alt="ENDCAR"
+            referrerPolicy="no-referrer"
+            className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_2px_8px_rgba(37,99,235,0.45)]"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
+              {greetingLine}
+            </p>
+            <p className="truncate text-[10px] capitalize text-slate-500 dark:text-slate-400">
+              {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
+            </p>
+          </div>
         </button>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -372,99 +380,83 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         ))}
       </div>
 
-      {/* Compact 5-Action Quick Dock */}
-      <div className="grid grid-cols-5 gap-1.5 pt-0.5">
-        <button
-          type="button"
-          onClick={onSpeakWelcome}
-          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
-          title="Karşılama"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-            <Home className="h-3.5 w-3.5" />
-          </span>
-          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-            Kokpit
-          </span>
-        </button>
+      {/* Fixed Bottom 5-Action Quick Dock (Kokpit / Yakıt / Park Ettim / Arabam / Endam) */}
+      <nav
+        aria-label="Hızlı alt menü"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-2.5 py-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 lg:pl-[88px]"
+      >
+        <div className="mx-auto grid max-w-[1440px] grid-cols-5 gap-1.5">
+          <button
+            type="button"
+            onClick={onSpeakWelcome}
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            title="Karşılama"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+              <Home className="h-3.5 w-3.5" />
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+              Kokpit
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
-          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
-          title="Yakın akaryakıt"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-            <Fuel className="h-3.5 w-3.5" />
-          </span>
-          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-            Yakıt
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            title="Yakın akaryakıt"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
+              <Fuel className="h-3.5 w-3.5" />
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+              Yakıt
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onParkHereQuick}
-          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
-          title="Mevcut konumu park yeri olarak kaydet"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-[11px] font-extrabold">
-            P
-          </span>
-          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-            Park Ettim
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={onParkHereQuick}
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            title="Mevcut konumu park yeri olarak kaydet"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-[11px] font-extrabold">
+              P
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+              Park Ettim
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={handleWhereIsMyCar}
-          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
-          title="Kayıtlı park konumunu haritada aç"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
-            <MapPin className="h-3.5 w-3.5" />
-          </span>
-          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-            Arabam
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={handleWhereIsMyCar}
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
+            title="Kayıtlı park konumunu haritada aç"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
+              <MapPin className="h-3.5 w-3.5" />
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+              Arabam
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onOpenAssistant}
-          className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
-          title="Endam Asistan"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
-            <Mic className="h-3.5 w-3.5" />
-          </span>
-          <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-            Endam
-          </span>
-        </button>
-      </div>
-
-      {/* Bottom Bar */}
-      <div className="flex items-center gap-2">
-        <div className="flex min-h-[42px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-white px-4 dark:border-white/12 dark:bg-[#12161F]">
-          <span className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
-            Ana ekran
-          </span>
-          <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {mapSubtitle} · {customShortcuts.length} özel
-          </span>
+          <button
+            type="button"
+            onClick={onOpenAssistant}
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
+            title="Endam Asistan"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
+              <Mic className="h-3.5 w-3.5" />
+            </span>
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+              Endam
+            </span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onOpenPhoneAppPicker}
-          aria-label="Araç Uygulamaları"
-          title="Araç Uygulamaları"
-          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#12161F] dark:text-white"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-      </div>
+      </nav>
     </div>
   );
 };

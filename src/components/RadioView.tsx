@@ -133,7 +133,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
                 src={ENDCAR_LOGO_SRC}
                 alt="ENDCAR"
                 referrerPolicy="no-referrer"
-                className="h-10 w-10 rounded-xl bg-white object-cover p-0.5 shadow-md"
+                className="h-10 w-10 object-contain drop-shadow-[0_2px_8px_rgba(37,99,235,0.45)]"
               />
             </div>
 

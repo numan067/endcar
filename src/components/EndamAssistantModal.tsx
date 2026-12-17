@@ -84,7 +84,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
               src={ENDCAR_LOGO_SRC}
               alt="ENDCAR"
               referrerPolicy="no-referrer"
-              className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover p-0.5 shadow-sm"
+              className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(37,99,235,0.4)]"
             />
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">

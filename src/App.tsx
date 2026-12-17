@@ -806,7 +806,7 @@ export default function App() {
           className={`min-w-0 flex-1 overflow-x-hidden ${
             isSpeedometer
               ? 'p-2 sm:p-3'
-              : `px-3 pt-3 sm:px-5 sm:pt-4 ${isCockpit ? 'pb-6' : 'pb-24'}`
+              : 'px-3 pt-3 pb-24 sm:px-5 sm:pt-4'
           }`}
         >
           {/* Persistent Sub-page Top Return Bar */}

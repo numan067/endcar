@@ -103,12 +103,9 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
       map.removeLayer(tileLayerRef.current);
     }
 
-    const tileUrl =
-      theme === 'dark'
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-
-    const layer = L.tileLayer(tileUrl, { maxZoom: 19 });
+    const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+    });
     layer.addTo(map);
     tileLayerRef.current = layer;
   }, [theme]);
