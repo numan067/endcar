@@ -94,6 +94,18 @@ export interface EndcarSettings {
   youtubeAdBlock: boolean;
   preferredMapApp: MapProvider;
   openAppsInEndcar: boolean;
+  warpVpnEnabled: boolean;
+  webFitMode: boolean;
+}
+
+export interface WarpVpnStatus {
+  connected: boolean;
+  connecting: boolean;
+  mode: 'warp-wireguard' | 'cloudflare-dns' | 'disconnected';
+  endpoint: string;
+  ip: string;
+  colo?: string;
+  error?: string;
 }
 
 export interface DriverProfile {

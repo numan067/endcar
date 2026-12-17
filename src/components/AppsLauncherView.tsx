@@ -373,7 +373,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
         ref={stageRef}
         onMouseMove={revealControlsTemporarily}
         onClick={revealControlsTemporarily}
-        className="fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-black"
+        className="fixed inset-0 z-50 flex h-dvh w-screen max-w-full flex-col overflow-hidden bg-black"
       >
         {fullscreenApp.mode === 'iframe' ? (
           <iframe
@@ -381,7 +381,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
             title={fullscreenApp.name}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
-            className="h-full w-full border-0 bg-black"
+            className="h-full w-full max-w-full border-0 bg-black"
           />
         ) : (
           <video

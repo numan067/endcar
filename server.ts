@@ -37,6 +37,8 @@ const VALID_ACTIONS = [
   "settings",
   "whatsapp",
   "cockpit",
+  "vpn_on",
+  "vpn_off",
   "dark_mode",
   "light_mode",
 ] as const;
@@ -88,6 +90,38 @@ async function startServer() {
   // Healthcheck
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, service: "endcar-assistant" });
+  });
+
+  // Fixed Cloudflare 1.1.1.1 / WARP trace check (no user URL parameters)
+  app.get("/api/warp-status", async (_req, res) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const traceRes = await fetch("https://www.cloudflare.com/cdn-cgi/trace", {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!traceRes.ok) {
+        res.status(502).json({ error: "Cloudflare trace alınamadı." });
+        return;
+      }
+      const text = await traceRes.text();
+      const info: Record<string, string> = {};
+      for (const line of text.split("\n")) {
+        const idx = line.indexOf("=");
+        if (idx > 0) {
+          info[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+        }
+      }
+      res.json({
+        ip: info.ip || "",
+        warp: info.warp || "off",
+        colo: info.colo || "",
+        loc: info.loc || "",
+      });
+    } catch {
+      res.status(502).json({ error: "Cloudflare bağlantısı kurulamadı." });
+    }
   });
 
   // Studio-natural Turkish Voice TTS powered by Gemini 3.8 Flash Lite TTS
@@ -182,7 +216,7 @@ async function startServer() {
       `Sen ENDCAR araç kokpitinin gerçek bir insan kadar akıcı, sıcakkanlı, zeki ve doğal konuşan Türkçe sesli asistanı Endam'sın.`,
       `Sürücünün adı: ${driver}. Varsayılan harita uygulaması: ${mapLabel}. ${parkInfo}`,
       `Konuşma tarzın tamamen doğal ve akıcı olmalı; robotik kalıplardan kaçın, günlük samimi ama saygılı bir Türkçe kullan. Kısa nefeslik cümlelerle 1-3 cümle halinde yanıt ver ki sesli okunduğunda kulağa orijinal bir insan seslendirmesi gibi gelsin. Asla markdown, yıldız, madde işareti veya emoji kullanma.`,
-      `Kullanıcı YouTube, YT Müzik, Canlı TV, Radyo, Harita, Web Tarayıcı ("web aç", "internete gir"), Ekran Yansıtma ("ekranı yansıt", "ekran yansıtma"), Web Kısayolu Ekle ("kısayol ekle"), Hız Göstergesi ("hızımı göster"), Telefondan Uygulama Seç ("uygulama ekle"), Park Etme ("park ettim"), "Arabam nerede", WhatsApp, Uygulamalar, Ayarlar, Kokpit, Gece Modu veya Gündüz Modu isterse uygun action alanını seç.`,
+      `Kullanıcı YouTube, YT Müzik, Canlı TV, Radyo, Harita, Web Tarayıcı ("web aç", "internete gir"), Ekran Yansıtma ("ekranı yansıt", "ekran yansıtma"), Web Kısayolu Ekle ("kısayol ekle"), Hız Göstergesi ("hızımı göster"), Telefondan Uygulama Seç ("uygulama ekle"), Park Etme ("park ettim"), "Arabam nerede", WhatsApp, Uygulamalar, Ayarlar, VPN / WARP ("vpn aç", "warp aç" -> vpn_on, "vpn kapat", "warp kapat" -> vpn_off), Kokpit, Gece Modu veya Gündüz Modu isterse uygun action alanını seç.`,
       `Yol sohbeti, rota önerisi, trafik tavsiyesi, teknik soru veya günlük muhabbette action olarak "none" seç ve içten, akıcı şekilde sohbete devam et.`,
       `Kullanıcı belirli bir kanal, radyo, şarkı, video veya web adresi söylediyse query alanına temiz adını yaz.`,
     ].join(" ");

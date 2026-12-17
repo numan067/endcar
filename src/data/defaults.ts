@@ -683,6 +683,8 @@ export const DEFAULT_SETTINGS: EndcarSettings = {
   youtubeAdBlock: true,
   preferredMapApp: 'google',
   openAppsInEndcar: true,
+  warpVpnEnabled: false,
+  webFitMode: true,
 };
 
 export const DEFAULT_DRIVER_PROFILE: DriverProfile = {

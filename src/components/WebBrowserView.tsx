@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookmarkPlus,
   ExternalLink,
@@ -7,6 +7,7 @@ import {
   Minimize2,
   RefreshCw,
   Search,
+  ZoomIn,
   X,
 } from 'lucide-react';
 import type { AppShortcut } from '../types/endcar';
@@ -15,6 +16,8 @@ import { canUseNativeFullWebPage, openNativeFullWebPage } from '../utils/nativeB
 interface WebBrowserViewProps {
   initialUrl?: string;
   initialTitle?: string;
+  webFitMode?: boolean;
+  onToggleWebFitMode?: () => void;
   onAddWebShortcut: (shortcut: AppShortcut) => void;
 }
 
@@ -36,6 +39,8 @@ const QUICK_BOOKMARKS: QuickBookmark[] = [
   { name: 'X (Twitter)', url: 'https://x.com', subtitle: 'Anlık akış', accent: '#1E293B' },
 ];
 
+type ZoomPreset = 'fit' | 0.75 | 0.9 | 1;
+
 function normalizeInputToUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return 'https://www.google.com';
@@ -49,6 +54,8 @@ function normalizeInputToUrl(raw: string): string {
 export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
   initialUrl,
   initialTitle,
+  webFitMode = true,
+  onToggleWebFitMode,
   onAddWebShortcut,
 }) => {
   const [addressInput, setAddressInput] = useState(initialUrl || 'https://www.google.com');
@@ -56,7 +63,26 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
   const [currentTitle, setCurrentTitle] = useState(initialTitle || 'Google');
   const [iframeKey, setIframeKey] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [zoomPreset, setZoomPreset] = useState<ZoomPreset>(webFitMode ? 'fit' : 1);
+  const [containerWidth, setContainerWidth] = useState(380);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const viewportBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setZoomPreset(webFitMode ? 'fit' : 1);
+  }, [webFitMode]);
+
+  useEffect(() => {
+    const el = viewportBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateWidth = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (initialUrl) {
@@ -103,6 +129,14 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
     window.setTimeout(() => setSavedNotice(null), 3500);
   };
 
+  // Scale wide desktop pages neatly into narrow phone/cockpit widths when in Fit mode
+  const effectiveScale =
+    zoomPreset === 'fit'
+      ? Math.min(1, Math.max(0.45, Number((containerWidth / 760).toFixed(3))))
+      : zoomPreset;
+
+  const viewportHeight = isFullscreen ? '100%' : 460;
+
   return (
     <div className="flex w-full max-w-full flex-col gap-3 overflow-x-hidden">
       {/* Address Bar & Controls */}
@@ -110,7 +144,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
         onSubmit={handleSubmit}
         className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#111620]"
       >
-        <div className="relative min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1 basis-[200px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -163,6 +197,44 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
         </button>
       </form>
 
+      {/* Screen-Fit Scale Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#111620]">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <ZoomIn className="h-4 w-4 text-blue-500" />
+          <span>Sayfa Sığdırma:</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { value: 'fit', label: 'Ekrana Sığdır' },
+              { value: 0.75, label: '%75' },
+              { value: 0.9, label: '%90' },
+              { value: 1, label: '%100' },
+            ] as Array<{ value: ZoomPreset; label: string }>
+          ).map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              onClick={() => {
+                setZoomPreset(opt.value);
+                if (opt.value === 'fit' && !webFitMode && onToggleWebFitMode) {
+                  onToggleWebFitMode();
+                } else if (opt.value === 1 && webFitMode && onToggleWebFitMode) {
+                  onToggleWebFitMode();
+                }
+              }}
+              className={`min-h-[34px] rounded-xl px-2.5 text-[11px] font-bold transition-colors ${
+                zoomPreset === opt.value
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-white/8 dark:text-slate-300'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {savedNotice && (
         <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
           {savedNotice}
@@ -192,18 +264,26 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
         ))}
       </div>
 
-      {/* Embedded Web Viewport Inside ENDCAR */}
+      {/* Embedded Web Viewport Inside ENDCAR (Scaled cleanly so nothing clips outside screen) */}
       <div
         className={
           isFullscreen
             ? 'fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-[#090C12]'
-            : 'relative overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10'
+            : 'relative w-full max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10'
         }
       >
         {isFullscreen && (
           <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#101520] px-4 py-2.5 text-white">
             <span className="truncate text-xs font-bold">{currentTitle}</span>
             <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomPreset((z) => (z === 'fit' ? 1 : 'fit'))}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-blue-600/80 px-3 text-xs font-semibold text-white"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+                <span>{zoomPreset === 'fit' ? 'Normal' : 'Sığdır'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsFullscreen(false)}
@@ -224,17 +304,31 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
           </div>
         )}
 
-        <iframe
-          key={iframeKey}
-          src={currentUrl}
-          title={currentTitle}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; geolocation; microphone; camera; fullscreen"
-          allowFullScreen
-          className={isFullscreen ? 'h-full w-full flex-1 border-0 bg-white' : 'h-[420px] w-full border-0 bg-white sm:h-[520px]'}
-        />
+        <div
+          ref={viewportBoxRef}
+          className={isFullscreen ? 'relative w-full flex-1 overflow-hidden bg-white' : 'relative w-full overflow-hidden bg-white'}
+          style={isFullscreen ? undefined : { height: `${viewportHeight}px` }}
+        >
+          <iframe
+            key={iframeKey}
+            src={currentUrl}
+            title={currentTitle}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; geolocation; microphone; camera; fullscreen"
+            allowFullScreen
+            className="border-0 bg-white"
+            style={{
+              width: `${(100 / effectiveScale).toFixed(2)}%`,
+              height: `${(100 / effectiveScale).toFixed(2)}%`,
+              transform: `scale(${effectiveScale})`,
+              transformOrigin: 'top left',
+            }}
+          />
+        </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#101520] px-3 py-2 text-[11px] text-slate-300">
-          <span className="truncate">ENDCAR Dahili Web · {currentUrl}</span>
+          <span className="truncate">
+            ENDCAR Dahili Web ({Math.round(effectiveScale * 100)}%) · {currentUrl}
+          </span>
           <a
             href={currentUrl}
             target="_blank"
@@ -249,3 +343,4 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
     </div>
   );
 };
+

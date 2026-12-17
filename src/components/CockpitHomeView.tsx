@@ -16,6 +16,7 @@ import {
   Navigation,
   Radio as RadioIcon,
   Settings,
+  Shield,
   Smartphone,
   Tv,
   Youtube,
@@ -49,11 +50,13 @@ interface CockpitHomeViewProps {
   gpsActive: boolean;
   gpsStatusText: string;
   openAppsInEndcar: boolean;
+  warpActive?: boolean;
   onNavigate: (tab: EndcarTab) => void;
   onOpenAssistant: () => void;
   onOpenPhoneAppPicker: () => void;
   onOpenWebShortcutModal: () => void;
   onOpenSpeedometer: () => void;
+  onOpenVpnSettings?: () => void;
   onParkHereQuick: () => void;
   onSpeakWelcome: () => void;
 }
@@ -81,11 +84,13 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   gpsActive,
   gpsStatusText,
   openAppsInEndcar,
+  warpActive = false,
   onNavigate,
   onOpenAssistant,
   onOpenPhoneAppPicker,
   onOpenWebShortcutModal,
   onOpenSpeedometer,
+  onOpenVpnSettings,
   onParkHereQuick,
   onSpeakWelcome,
 }) => {
@@ -340,6 +345,20 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
           >
             <Smartphone className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => (onOpenVpnSettings ? onOpenVpnSettings() : onNavigate('settings'))}
+            aria-label="1.1.1.1 WARP VPN"
+            title={warpActive ? 'WARP VPN Açık' : '1.1.1.1 WARP VPN Ayarı'}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+              warpActive
+                ? 'border-orange-500/60 bg-orange-500/20 text-orange-400'
+                : 'border-slate-200 bg-slate-100 text-slate-600 hover:border-orange-500/40 hover:text-orange-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-300'
+            }`}
+          >
+            <Shield className="h-4 w-4" />
           </button>
 
           <button

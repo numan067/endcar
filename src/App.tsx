@@ -53,16 +53,20 @@ import type {
   ParkingSpot,
   RadioStation,
   TvChannel,
+  WarpVpnStatus,
 } from './types/endcar';
 import {
   closeNativeFullWebPage,
   getNativeSharedValue,
+  getNativeWarpVpnStatus,
   isAndroidApkBridgeAvailable,
   launchPhonePackageOrUrl,
   openMapNavigation,
   openSpeedometerOnCarDisplay,
   resolveApiUrl,
   setNativeSharedValue,
+  setNativeWarpVpnEnabled,
+  setNativeWebFitMode,
   speakTurkish,
 } from './utils/nativeBridge';
 import { buildWelcomeGreeting } from './utils/turkish';
@@ -165,10 +169,25 @@ export default function App() {
       setWebInitialTarget({ url, title: title || 'Web' });
       setActiveTab('web');
     };
+    window.__endcarOnWarpStateChanged = (stateJson: string) => {
+      try {
+        const parsed = JSON.parse(stateJson) as WarpVpnStatus;
+        setWarpStatus(parsed);
+        if (parsed.error && !parsed.connected && !parsed.connecting) {
+          setSettings((prev) => ({ ...prev, warpVpnEnabled: false }));
+          setWelcomeBanner(parsed.error);
+        } else if (parsed.connected) {
+          setSettings((prev) => ({ ...prev, warpVpnEnabled: true }));
+        }
+      } catch {
+        // ignore invalid status
+      }
+    };
     return () => {
       window.removeEventListener('hashchange', onHashChange);
       delete window.__endcarOnCarNavigate;
       delete window.__endcarOnOpenInAppUrl;
+      delete window.__endcarOnWarpStateChanged;
     };
   }, []);
 
@@ -176,6 +195,18 @@ export default function App() {
     ...DEFAULT_SETTINGS,
     ...readStorage<Partial<EndcarSettings>>(STORAGE_KEYS.settings, {}),
   }));
+
+  const [warpStatus, setWarpStatus] = useState<WarpVpnStatus>(() => {
+    const native = getNativeWarpVpnStatus();
+    if (native) return native;
+    return {
+      connected: false,
+      connecting: false,
+      mode: 'disconnected',
+      endpoint: 'engage.cloudflareclient.com:2408',
+      ip: '',
+    };
+  });
 
   const [profile, setProfile] = useState<DriverProfile>(() => ({
     ...DEFAULT_DRIVER_PROFILE,
@@ -323,6 +354,41 @@ export default function App() {
     navigateTo('speedometer');
   }, [navigateTo]);
 
+  const handleToggleWarpVpn = useCallback(
+    (enable: boolean) => {
+      setSettings((prev) => ({ ...prev, warpVpnEnabled: enable }));
+      const handledNatively = setNativeWarpVpnEnabled(enable);
+      if (handledNatively) {
+        setWarpStatus((prev) => ({
+          ...prev,
+          connecting: enable,
+          connected: enable ? prev.connected : false,
+          mode: enable ? 'warp-wireguard' : 'disconnected',
+          error: undefined,
+        }));
+        showToast(
+          enable
+            ? '1.1.1.1 + WARP VPN bağlantısı başlatılıyor...'
+            : '1.1.1.1 + WARP VPN kapatılıyor.'
+        );
+      } else {
+        setWarpStatus({
+          connected: enable,
+          connecting: false,
+          mode: enable ? 'cloudflare-dns' : 'disconnected',
+          endpoint: '1.1.1.1 · WARP',
+          ip: enable ? '1.1.1.1 (Önizleme)' : '',
+        });
+        showToast(
+          enable
+            ? 'WARP VPN tercihi açıldı (tam tünel Android APK içinde aktif olur).'
+            : 'WARP VPN kapatıldı.'
+        );
+      }
+    },
+    [showToast]
+  );
+
   const handleParkHereQuick = useCallback(() => {
     const saveFallbackOrGps = (lat: number, lng: number, acc?: number) => {
       const nowLabel = new Date().toLocaleTimeString('tr-TR', {
@@ -437,6 +503,12 @@ export default function App() {
         case 'cockpit':
           navigateTo('cockpit');
           return null;
+        case 'vpn_on':
+          handleToggleWarpVpn(true);
+          return null;
+        case 'vpn_off':
+          handleToggleWarpVpn(false);
+          return null;
         case 'dark_mode':
           setSettings((p) => ({ ...p, theme: 'dark' }));
           return null;
@@ -453,6 +525,7 @@ export default function App() {
       audio,
       handleOpenSpeedometer,
       handleParkHereQuick,
+      handleToggleWarpVpn,
       navigateTo,
       parkingSpot,
       settings.openAppsInEndcar,
@@ -526,6 +599,14 @@ export default function App() {
         audio.playStation(matchedRadio);
         navigateTo('radio');
         return `${matchedRadio.name} radyosunu başlatıyorum.`;
+      }
+      if (cmd.includes('vpn aç') || cmd.includes('warp aç') || cmd.includes('vpn bağlan')) {
+        handleToggleWarpVpn(true);
+        return '1.1.1.1 WARP VPN bağlantısını açıyorum.';
+      }
+      if (cmd.includes('vpn kapat') || cmd.includes('warp kapat') || cmd.includes('vpn kes')) {
+        handleToggleWarpVpn(false);
+        return '1.1.1.1 WARP VPN bağlantısını kapatıyorum.';
       }
       if (cmd === 'kokpit' || cmd === 'ana ekran' || cmd === 'ana ekrana dön') {
         navigateTo('cockpit');
@@ -610,6 +691,7 @@ export default function App() {
       executeAssistantAction,
       handleOpenSpeedometer,
       handleParkHereQuick,
+      handleToggleWarpVpn,
       navigateTo,
       parkingSpot,
       profile.driverName,
@@ -639,6 +721,7 @@ export default function App() {
     }
     root.style.fontSize = `${Math.round(settings.uiScale * 16)}px`;
     writeStorage(STORAGE_KEYS.settings, settings);
+    setNativeWebFitMode(settings.webFitMode);
   }, [settings]);
 
   useEffect(() => {
@@ -1037,11 +1120,16 @@ export default function App() {
               gpsActive={telemetry.gpsActive}
               gpsStatusText={telemetry.gpsStatusText}
               openAppsInEndcar={settings.openAppsInEndcar}
+              warpActive={settings.warpVpnEnabled || warpStatus.connected}
               onNavigate={navigateTo}
               onOpenAssistant={() => setAssistantModalOpen(true)}
               onOpenPhoneAppPicker={() => navigateTo('phone-apps')}
               onOpenWebShortcutModal={() => setWebShortcutModalOpen(true)}
               onOpenSpeedometer={handleOpenSpeedometer}
+              onOpenVpnSettings={() => {
+                setActiveTab('settings');
+                setSettingsCategory('vpn');
+              }}
               onParkHereQuick={handleParkHereQuick}
               onSpeakWelcome={() => speakGreetingAnnouncement()}
             />
@@ -1070,6 +1158,8 @@ export default function App() {
             <WebBrowserView
               initialUrl={webInitialTarget.url}
               initialTitle={webInitialTarget.title}
+              webFitMode={settings.webFitMode}
+              onToggleWebFitMode={() => updateSettings({ webFitMode: !settings.webFitMode })}
               onAddWebShortcut={(sc) => {
                 handleAddShortcut(sc);
                 showToast(`"${sc.name}" kokpit kısayollarına eklendi.`);
@@ -1176,10 +1266,12 @@ export default function App() {
               profile={profile}
               gains={audio.gains}
               wakeLockActive={wakeLockActive}
+              warpStatus={warpStatus}
               customShortcuts={customShortcuts}
               activeCategory={settingsCategory}
               onChangeCategory={setSettingsCategory}
               onUpdateSettings={updateSettings}
+              onToggleWarpVpn={handleToggleWarpVpn}
               onUpdateProfile={updateProfile}
               onSpeakWelcome={() => speakGreetingAnnouncement()}
               onBandGainChange={audio.setBandGain}

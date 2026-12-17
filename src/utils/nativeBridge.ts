@@ -1,4 +1,4 @@
-import type { InstalledPhoneApp, MapProvider } from '../types/endcar';
+import type { InstalledPhoneApp, MapProvider, WarpVpnStatus } from '../types/endcar';
 
 export interface EndcarAndroidBridge {
   speak?: (text: string) => void;
@@ -12,6 +12,9 @@ export interface EndcarAndroidBridge {
   openExternalUrl?: (url: string) => void;
   openFullWebPage?: (url: string, adBlock: boolean) => void;
   closeFullWebPage?: () => void;
+  setWebFitMode?: (fit: boolean) => void;
+  toggleWarpVpn?: (enable: boolean) => void;
+  getWarpVpnState?: () => string;
   startSpeedTracking?: () => void;
   stopSpeedTracking?: () => void;
   openSpeedometerOnCar?: () => boolean;
@@ -43,6 +46,7 @@ declare global {
     __endcarOnGpsUpdate?: (payload: NativeGpsPayload) => void;
     __endcarOnCarNavigate?: (hash: string) => void;
     __endcarOnOpenInAppUrl?: (url: string, title?: string) => void;
+    __endcarOnWarpStateChanged?: (stateJson: string) => void;
   }
 }
 
@@ -205,6 +209,86 @@ export function closeNativeFullWebPage(): void {
   } catch {
     // ignore
   }
+}
+
+export function setNativeWebFitMode(fit: boolean): void {
+  try {
+    window.EndcarBridge?.setWebFitMode?.(fit);
+  } catch {
+    // ignore
+  }
+}
+
+export function setNativeWarpVpnEnabled(enable: boolean): boolean {
+  try {
+    if (window.EndcarBridge?.toggleWarpVpn) {
+      window.EndcarBridge.toggleWarpVpn(enable);
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export function getNativeWarpVpnStatus(): WarpVpnStatus | null {
+  try {
+    const raw = window.EndcarBridge?.getWarpVpnState?.();
+    if (!raw) return null;
+    return JSON.parse(raw) as WarpVpnStatus;
+  } catch {
+    return null;
+  }
+}
+
+export interface CloudflareTraceInfo {
+  ip?: string;
+  warp?: string;
+  colo?: string;
+  loc?: string;
+}
+
+export async function fetchCloudflareWarpTrace(): Promise<CloudflareTraceInfo | null> {
+  const parseTrace = (text: string): CloudflareTraceInfo => {
+    const out: CloudflareTraceInfo = {};
+    for (const line of text.split('\n')) {
+      const idx = line.indexOf('=');
+      if (idx === -1) continue;
+      const k = line.slice(0, idx).trim();
+      const v = line.slice(idx + 1).trim();
+      if (k === 'ip') out.ip = v;
+      if (k === 'warp') out.warp = v;
+      if (k === 'colo') out.colo = v;
+      if (k === 'loc') out.loc = v;
+    }
+    return out;
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    const res = await fetch('https://1.1.1.1/cdn-cgi/trace', { signal: controller.signal });
+    window.clearTimeout(timer);
+    if (res.ok) {
+      return parseTrace(await res.text());
+    }
+  } catch {
+    // fallback to backend trace endpoint
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(resolveApiUrl('/api/warp-status'), { signal: controller.signal });
+    window.clearTimeout(timer);
+    if (res.ok) {
+      return (await res.json()) as CloudflareTraceInfo;
+    }
+  } catch {
+    // offline
+  }
+
+  return null;
 }
 
 let activeTtsAudio: HTMLAudioElement | null = null;

@@ -16,6 +16,7 @@ import {
   Navigation,
   RotateCcw,
   Settings,
+  Shield,
   ShieldCheck,
   Sliders,
   Smartphone,
@@ -33,12 +34,19 @@ import type {
   EndcarSettings,
   ScreenMode,
   UiScale,
+  WarpVpnStatus,
 } from '../types/endcar';
-import { requestAllAppPermissions } from '../utils/nativeBridge';
+import {
+  fetchCloudflareWarpTrace,
+  isAndroidApkBridgeAvailable,
+  requestAllAppPermissions,
+  type CloudflareTraceInfo,
+} from '../utils/nativeBridge';
 import { ENDCAR_LOGO_SRC, PWAInstallButton } from './PWAInstallButton';
 
 export type SettingsCategory =
   | 'root'
+  | 'vpn'
   | 'appearance'
   | 'maps'
   | 'assistant'
@@ -53,10 +61,12 @@ interface SettingsViewProps {
   profile: DriverProfile;
   gains: [number, number, number, number, number];
   wakeLockActive: boolean;
+  warpStatus: WarpVpnStatus;
   customShortcuts: AppShortcut[];
   activeCategory: SettingsCategory;
   onChangeCategory: (cat: SettingsCategory) => void;
   onUpdateSettings: (patch: Partial<EndcarSettings>) => void;
+  onToggleWarpVpn: (enable: boolean) => void;
   onUpdateProfile: (patch: Partial<DriverProfile>) => void;
   onSpeakWelcome: () => void;
   onBandGainChange: (index: number, gain: number) => void;
@@ -78,10 +88,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   profile,
   gains,
   wakeLockActive,
+  warpStatus,
   customShortcuts,
   activeCategory,
   onChangeCategory,
   onUpdateSettings,
+  onToggleWarpVpn,
   onUpdateProfile,
   onSpeakWelcome,
   onBandGainChange,
@@ -92,6 +104,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [nameDraft, setNameDraft] = useState(profile.driverName);
   const [nameSaved, setNameSaved] = useState(false);
+  const [traceInfo, setTraceInfo] = useState<CloudflareTraceInfo | null>(null);
+  const [checkingTrace, setCheckingTrace] = useState(false);
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +113,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onUpdateProfile({ driverName: cleaned, hasCompletedWelcome: true });
     setNameSaved(true);
     window.setTimeout(() => setNameSaved(false), 2000);
+  };
+
+  const handleTestWarpTrace = async () => {
+    setCheckingTrace(true);
+    const info = await fetchCloudflareWarpTrace();
+    setTraceInfo(info);
+    setCheckingTrace(false);
   };
 
   const categoryCards: Array<{
@@ -109,6 +130,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     iconBgClass: string;
     icon: React.ReactNode;
   }> = [
+    {
+      id: 'vpn',
+      title: '1.1.1.1 + WARP VPN',
+      subtitle: settings.warpVpnEnabled
+        ? warpStatus.connected
+          ? 'WARP WireGuard tüneli aktif ve bağlı'
+          : warpStatus.connecting
+            ? 'WARP bağlantısı kuruluyor...'
+            : 'WARP VPN açık'
+        : 'Cloudflare WARP altyapısı ile güvenli tünel (Kapalı)',
+      gradientClass:
+        'from-orange-950/60 via-[#221614] to-[#101319] dark:from-[#472116]/85 dark:via-[#211513] dark:to-[#101319]',
+      iconBgClass: settings.warpVpnEnabled
+        ? 'bg-emerald-600/35 text-emerald-300 border-emerald-500/40'
+        : 'bg-orange-600/30 text-orange-300 border-orange-500/35',
+      icon: <Shield className="h-5 w-5" />,
+    },
     {
       id: 'appearance',
       title: 'Görünüm',
@@ -239,6 +277,111 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Category 0: 1.1.1.1 + WARP VPN */}
+      {activeCategory === 'vpn' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-orange-500/25 bg-gradient-to-r from-orange-500/12 via-rose-500/8 to-transparent p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-600 font-mono-tabular text-lg font-black text-white shadow-md shadow-orange-600/25">
+                1⁴
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  1.1.1.1 + WARP VPN
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {warpStatus.connected
+                    ? 'Bağlı · WireGuard Şifreli Tünel Aktif'
+                    : warpStatus.connecting
+                      ? 'WARP sunucusuna bağlanılıyor...'
+                      : settings.warpVpnEnabled
+                        ? 'Etkin · Tünel hazırlanıyor'
+                        : 'Devre dışı · Açmak için anahtarı kullanın'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.warpVpnEnabled}
+              onClick={() => onToggleWarpVpn(!settings.warpVpnEnabled)}
+              className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${
+                settings.warpVpnEnabled ? 'bg-orange-500' : 'bg-slate-300 dark:bg-white/15'
+              }`}
+            >
+              <span
+                className={`block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
+                  settings.warpVpnEnabled ? 'translate-x-7' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Altyapı &amp; Protokol</p>
+              <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                Cloudflare WARP WireGuard
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Sunucu / DNS</p>
+              <p className="mt-1 font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                {warpStatus.endpoint || '1.1.1.1 · 2408'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Tünel IP Adresi</p>
+              <p className="mt-1 font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                {warpStatus.ip || (traceInfo?.ip ?? '—')}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">WARP Durumu</p>
+              <p
+                className={`mt-1 font-semibold ${
+                  warpStatus.connected || traceInfo?.warp === 'on'
+                    ? 'text-emerald-500'
+                    : 'text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {warpStatus.connected
+                  ? 'WARP Açık (Şifreli)'
+                  : traceInfo?.warp === 'on'
+                    ? `WARP Aktif (${traceInfo.colo || 'CF'})`
+                    : traceInfo
+                      ? `Standart (${traceInfo.colo || traceInfo.loc || 'Bağlı'})`
+                      : 'Hazır'}
+              </p>
+            </div>
+          </div>
+
+          {warpStatus.error && (
+            <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500">
+              {warpStatus.error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3 dark:border-white/8">
+            <p className="min-w-0 flex-1 text-[11px] text-slate-500 dark:text-slate-400">
+              {isAndroidApkBridgeAvailable()
+                ? 'Android cihazda tüm trafik WireGuard (1.1.1.1 WARP) tüneli üzerinden yönlendirilir. İlk açılışta sistem VPN izni ister.'
+                : 'Tam cihaz WireGuard VPN tüneli ENDCAR Android APK içinde çalışır; web önizlemede Cloudflare 1.1.1.1 bağlantı doğrulaması yapılır.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleTestWarpTrace()}
+              disabled={checkingTrace}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>{checkingTrace ? 'Kontrol ediliyor...' : 'Bağlantıyı Doğrula'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Category 1: Görünüm */}
       {activeCategory === 'appearance' && (
@@ -552,6 +695,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span
                 className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
                   settings.openAppsInEndcar ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Web Sitelerini Ekrana Sığdır</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Açılan sitelerin sağa taşmasını veya yarım görünmesini önler
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.webFitMode}
+              onClick={() => onUpdateSettings({ webFitMode: !settings.webFitMode })}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+                settings.webFitMode ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-white/15'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  settings.webFitMode ? 'translate-x-6' : 'translate-x-1'
                 }`}
               />
             </button>

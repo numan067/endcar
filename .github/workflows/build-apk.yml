@@ -38,12 +38,41 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Android Auto Car App, Projected, Media & WebKit dependencies
+      - name: Add Android Auto Car App, Projected, Media, WebKit & WireGuard VPN dependencies
         run: |
           GRADLE="android/app/build.gradle"
-          if ! grep -q "androidx.car.app:app" "$GRADLE"; then
-            sed -i 's|dependencies {|dependencies {\n    implementation "androidx.car.app:app:1.4.0"\n    implementation "androidx.car.app:app-projected:1.4.0"\n    implementation "androidx.media:media:1.7.0"\n    implementation "androidx.webkit:webkit:1.12.1"|' "$GRADLE"
-          fi
+          python3 - <<'PYEOF'
+          with open("android/app/build.gradle", "r", encoding="utf-8") as f:
+              g = f.read()
+
+          if "coreLibraryDesugaringEnabled" not in g:
+              if "compileOptions {" in g:
+                  g = g.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1
+                  )
+              else:
+                  g = g.replace(
+                      "android {",
+                      "android {\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n        coreLibraryDesugaringEnabled true\n    }",
+                      1
+                  )
+
+          deps = '''dependencies {
+              implementation "androidx.car.app:app:1.4.0"
+              implementation "androidx.car.app:app-projected:1.4.0"
+              implementation "androidx.media:media:1.7.0"
+              implementation "androidx.webkit:webkit:1.12.1"
+              implementation "com.wireguard.android:tunnel:1.0.20230706"
+              coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"'''
+
+          if "androidx.car.app:app" not in g:
+              g = g.replace("dependencies {", deps, 1)
+
+          with open("android/app/build.gradle", "w", encoding="utf-8") as f:
+              f.write(g)
+          PYEOF
 
       - name: Apply ENDCAR logo to all Android launcher & splash icons
         run: |
@@ -103,7 +132,9 @@ jobs:
           with open("android/app/src/main/AndroidManifest.xml", "r", encoding="utf-8") as f:
               content = f.read()
 
-          perms = '''    <uses-permission android:name="android.permission.WAKE_LOCK" />
+          perms = '''    <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.CAMERA" />
@@ -115,6 +146,7 @@ jobs:
               <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
               <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
               <queries>
@@ -152,6 +184,15 @@ jobs:
                   <meta-data
                       android:name="androidx.car.app.minCarApiLevel"
                       android:value="1" />
+
+                  <service
+                      android:name="com.wireguard.android.backend.GoBackend$VpnService"
+                      android:exported="true"
+                      android:permission="android.permission.BIND_VPN_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.net.VpnService" />
+                      </intent-filter>
+                  </service>
 
                   <service
                       android:name=".EndcarCarAppService"
@@ -197,6 +238,332 @@ jobs:
 
           JAVA_DIR="android/app/src/main/java/com/endcar/app"
 
+          cat <<'EOF' > "$JAVA_DIR/EndcarWarpManager.java"
+          package com.endcar.app;
+
+          import android.app.Activity;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Handler;
+          import android.os.Looper;
+          import androidx.annotation.Nullable;
+          import com.wireguard.android.backend.GoBackend;
+          import com.wireguard.android.backend.Tunnel;
+          import com.wireguard.config.Config;
+          import com.wireguard.crypto.KeyPair;
+          import java.io.BufferedReader;
+          import java.io.ByteArrayInputStream;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+          import java.util.List;
+          import java.util.concurrent.CopyOnWriteArrayList;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class EndcarWarpManager {
+            public static final int REQ_VPN_PERMISSION = 4001;
+            private static final String PREFS = "endcar_warp_prefs";
+            private static final String DEFAULT_WARP_ENDPOINT = "engage.cloudflareclient.com:2408";
+            private static final String DEFAULT_WARP_PUBKEY = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=";
+
+            public interface StateListener {
+              void onStateChanged(String stateJson);
+            }
+
+            private static volatile EndcarWarpManager instance;
+
+            public static EndcarWarpManager getInstance(Context ctx) {
+              if (instance == null) {
+                synchronized (EndcarWarpManager.class) {
+                  if (instance == null) {
+                    instance = new EndcarWarpManager(ctx.getApplicationContext());
+                  }
+                }
+              }
+              return instance;
+            }
+
+            private final Context appContext;
+            private final Handler mainHandler = new Handler(Looper.getMainLooper());
+            private final ExecutorService executor = Executors.newSingleThreadExecutor();
+            private final List<StateListener> listeners = new CopyOnWriteArrayList<>();
+            private GoBackend backend;
+            private final Tunnel warpTunnel;
+
+            private volatile boolean connected = false;
+            private volatile boolean connecting = false;
+            private volatile boolean pendingPermissionEnable = false;
+            private volatile String currentEndpoint = DEFAULT_WARP_ENDPOINT;
+            private volatile String currentIp = "";
+            private volatile String lastError = "";
+
+            private EndcarWarpManager(Context appContext) {
+              this.appContext = appContext;
+              this.warpTunnel = new Tunnel() {
+                @Override
+                public String getName() {
+                  return "endcar_warp";
+                }
+
+                @Override
+                public void onStateChange(State newState) {
+                  connected = (newState == State.UP);
+                  if (!connected && !connecting) {
+                    // keep lastError if any
+                  } else if (connected) {
+                    connecting = false;
+                    lastError = "";
+                  }
+                  notifyListeners();
+                }
+              };
+            }
+
+            public void addListener(StateListener l) {
+              if (l != null && !listeners.contains(l)) {
+                listeners.add(l);
+              }
+            }
+
+            public void removeListener(StateListener l) {
+              listeners.remove(l);
+            }
+
+            public String getStateJson() {
+              try {
+                JSONObject o = new JSONObject();
+                o.put("connected", connected);
+                o.put("connecting", connecting);
+                o.put("mode", connected ? "warp-wireguard" : (connecting ? "warp-wireguard" : "disconnected"));
+                o.put("endpoint", currentEndpoint);
+                o.put("ip", currentIp);
+                if (lastError != null && !lastError.isEmpty()) {
+                  o.put("error", lastError);
+                }
+                return o.toString();
+              } catch (Exception e) {
+                return "{\"connected\":false,\"connecting\":false,\"mode\":\"disconnected\"}";
+              }
+            }
+
+            private void notifyListeners() {
+              String json = getStateJson();
+              mainHandler.post(() -> {
+                for (StateListener l : listeners) {
+                  try { l.onStateChanged(json); } catch (Exception ignored) {}
+                }
+              });
+            }
+
+            public void toggle(@Nullable Activity activity, boolean enable) {
+              if (!enable) {
+                pendingPermissionEnable = false;
+                connecting = false;
+                lastError = "";
+                executor.execute(() -> {
+                  try {
+                    if (backend != null) {
+                      backend.setState(warpTunnel, Tunnel.State.DOWN, null);
+                    }
+                  } catch (Exception ignored) {}
+                  connected = false;
+                  currentIp = "";
+                  notifyListeners();
+                });
+                return;
+              }
+
+              Intent prep = GoBackend.VpnService.prepare(appContext);
+              if (prep != null) {
+                if (activity != null) {
+                  pendingPermissionEnable = true;
+                  connecting = true;
+                  lastError = "";
+                  notifyListeners();
+                  activity.startActivityForResult(prep, REQ_VPN_PERMISSION);
+                } else {
+                  connecting = false;
+                  lastError = "VPN bağlantısı için telefon ekranından ilk izni onaylayın.";
+                  notifyListeners();
+                }
+                return;
+              }
+
+              startWarpTunnel();
+            }
+
+            public void handleActivityResult(@Nullable Activity activity, int requestCode, int resultCode) {
+              if (requestCode != REQ_VPN_PERMISSION) return;
+              if (resultCode == Activity.RESULT_OK && pendingPermissionEnable) {
+                pendingPermissionEnable = false;
+                startWarpTunnel();
+              } else {
+                pendingPermissionEnable = false;
+                connecting = false;
+                connected = false;
+                lastError = "VPN izni verilmediği için 1.1.1.1 + WARP başlatılamadı.";
+                notifyListeners();
+              }
+            }
+
+            private void startWarpTunnel() {
+              connecting = true;
+              lastError = "";
+              notifyListeners();
+
+              executor.execute(() -> {
+                try {
+                  if (backend == null) {
+                    backend = new GoBackend(appContext);
+                  }
+
+                  SharedPreferences prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                  String privKey = prefs.getString("priv_key", "");
+                  String addrV4 = prefs.getString("addr_v4", "");
+                  String addrV6 = prefs.getString("addr_v6", "");
+                  String peerPub = prefs.getString("peer_pub", "");
+                  String endpoint = prefs.getString("endpoint", "");
+
+                  if (privKey.isEmpty() || addrV4.isEmpty() || peerPub.isEmpty() || endpoint.isEmpty()) {
+                    String[] registered = registerCloudflareWarp();
+                    privKey = registered[0];
+                    addrV4 = registered[1];
+                    addrV6 = registered[2];
+                    peerPub = registered[3];
+                    endpoint = registered[4];
+                    prefs.edit()
+                      .putString("priv_key", privKey)
+                      .putString("addr_v4", addrV4)
+                      .putString("addr_v6", addrV6)
+                      .putString("peer_pub", peerPub)
+                      .putString("endpoint", endpoint)
+                      .apply();
+                  }
+
+                  currentEndpoint = endpoint;
+                  currentIp = addrV4;
+
+                  StringBuilder ini = new StringBuilder();
+                  ini.append("[Interface]\n");
+                  ini.append("PrivateKey = ").append(privKey).append("\n");
+                  if (!addrV6.isEmpty()) {
+                    ini.append("Address = ").append(addrV4).append("/32, ").append(addrV6).append("/128\n");
+                  } else {
+                    ini.append("Address = ").append(addrV4).append("/32\n");
+                  }
+                  ini.append("DNS = 1.1.1.1, 1.0.0.1\n");
+                  ini.append("MTU = 1280\n\n");
+                  ini.append("[Peer]\n");
+                  ini.append("PublicKey = ").append(peerPub).append("\n");
+                  ini.append("AllowedIPs = ").append(!addrV6.isEmpty() ? "0.0.0.0/0, ::/0" : "0.0.0.0/0").append("\n");
+                  ini.append("Endpoint = ").append(endpoint).append("\n");
+
+                  Config wgConfig = Config.parse(new ByteArrayInputStream(ini.toString().getBytes(StandardCharsets.UTF_8)));
+                  backend.setState(warpTunnel, Tunnel.State.UP, wgConfig);
+                  connected = true;
+                  connecting = false;
+                  lastError = "";
+                  notifyListeners();
+                } catch (Exception e) {
+                  appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+                  connected = false;
+                  connecting = false;
+                  lastError = "WARP tüneli kurulamadı: " + (e.getMessage() != null ? e.getMessage() : "Bağlantı hatası");
+                  notifyListeners();
+                }
+              });
+            }
+
+            private String[] registerCloudflareWarp() throws Exception {
+              KeyPair kp = new KeyPair();
+              String privKey = kp.getPrivateKey().toBase64();
+              String pubKey = kp.getPublicKey().toBase64();
+
+              JSONObject reqBody = new JSONObject();
+              reqBody.put("key", pubKey);
+              reqBody.put("install_id", "");
+              reqBody.put("fcm_token", "");
+              reqBody.put("tos", "2025-01-01T00:00:00.000Z");
+              reqBody.put("model", "Android");
+              reqBody.put("type", "Android");
+              reqBody.put("locale", "tr_TR");
+              reqBody.put("warp_enabled", true);
+
+              HttpURLConnection conn = (HttpURLConnection) new URL("https://api.cloudflareclient.com/v0a2158/reg").openConnection();
+              conn.setRequestMethod("POST");
+              conn.setConnectTimeout(10000);
+              conn.setReadTimeout(10000);
+              conn.setDoOutput(true);
+              conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+              conn.setRequestProperty("User-Agent", "okhttp/3.12.1");
+              conn.setRequestProperty("CF-Client-Version", "a-6.11-2223");
+
+              try (OutputStream os = conn.getOutputStream()) {
+                os.write(reqBody.toString().getBytes(StandardCharsets.UTF_8));
+              }
+
+              int code = conn.getResponseCode();
+              BufferedReader br = new BufferedReader(new InputStreamReader(
+                code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream(),
+                StandardCharsets.UTF_8
+              ));
+              StringBuilder sb = new StringBuilder();
+              String line;
+              while ((line = br.readLine()) != null) {
+                sb.append(line);
+              }
+              br.close();
+
+              if (code < 200 || code >= 300) {
+                throw new RuntimeException("WARP API HTTP " + code);
+              }
+
+              JSONObject json = new JSONObject(sb.toString());
+              JSONObject cfg = json.optJSONObject("config");
+              String addrV4 = "172.16.0.2";
+              String addrV6 = "";
+              String peerPub = DEFAULT_WARP_PUBKEY;
+              String endpoint = DEFAULT_WARP_ENDPOINT;
+
+              if (cfg != null) {
+                JSONObject iface = cfg.optJSONObject("interface");
+                if (iface != null) {
+                  JSONObject addrs = iface.optJSONObject("addresses");
+                  if (addrs != null) {
+                    String v4 = addrs.optString("v4", "");
+                    if (!v4.isEmpty()) addrV4 = v4;
+                    String v6 = addrs.optString("v6", "");
+                    if (!v6.isEmpty()) addrV6 = v6;
+                  }
+                }
+                JSONArray peers = cfg.optJSONArray("peers");
+                if (peers != null && peers.length() > 0) {
+                  JSONObject p0 = peers.getJSONObject(0);
+                  String pk = p0.optString("public_key", "");
+                  if (!pk.isEmpty()) peerPub = pk;
+                  JSONObject ep = p0.optJSONObject("endpoint");
+                  if (ep != null) {
+                    String host = ep.optString("host", "");
+                    if (!host.isEmpty()) {
+                      int colon = host.lastIndexOf(':');
+                      String hostOnly = colon > 0 ? host.substring(0, colon) : host;
+                      endpoint = hostOnly + ":2408";
+                    }
+                  }
+                }
+              }
+
+              return new String[] { privKey, addrV4, addrV6, peerPub, endpoint };
+            }
+          }
+          EOF
+
           cat <<'EOF' > "$JAVA_DIR/EndcarNativeBridge.java"
           package com.endcar.app;
 
@@ -241,6 +608,7 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
           import android.widget.TextView;
           import androidx.annotation.NonNull;
           import androidx.annotation.Nullable;
@@ -276,6 +644,8 @@ jobs:
             private final WebView webView;
             private final OverlayHost overlayHost;
             private final Handler mainHandler = new Handler(Looper.getMainLooper());
+            private final EndcarWarpManager warpManager;
+            private final EndcarWarpManager.StateListener warpListener;
             private TextToSpeech tts;
             private boolean ttsReady = false;
             private SpeechRecognizer speechRecognizer;
@@ -283,9 +653,11 @@ jobs:
             private LocationListener gpsListener;
             private boolean speedTrackingActive = false;
 
-            private FrameLayout overlayWrapper;
+            private LinearLayout overlayWrapper;
             private WebView overlayWebView;
+            private TextView fitToggleBtn;
             private boolean overlayAdBlock = true;
+            private volatile boolean webFitMode = true;
 
             public static final String AD_BLOCK_JS =
               "(function(){" +
@@ -300,6 +672,40 @@ jobs:
               "    var vid=document.querySelector('video');" +
               "    if(player&&vid&&isFinite(vid.duration)&&vid.duration>0){vid.currentTime=vid.duration;}" +
               "  }, 450);" +
+              "})();";
+
+            public static final String WEB_FIT_JS =
+              "(function(){" +
+              "  try{" +
+              "    var vp=document.querySelector('meta[name=\"viewport\"]');" +
+              "    if(!vp){vp=document.createElement('meta');vp.name='viewport';(document.head||document.documentElement).appendChild(vp);}" +
+              "    vp.setAttribute('content','width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes');" +
+              "    var st=document.getElementById('__endcar_fit_style');" +
+              "    if(!st){st=document.createElement('style');st.id='__endcar_fit_style';" +
+              "      st.textContent='html,body{max-width:100vw!important;overflow-x:hidden!important;box-sizing:border-box!important;}img,table,iframe,pre,canvas,svg{max-width:100%!important;}';" +
+              "      (document.head||document.documentElement).appendChild(st);" +
+              "    }" +
+              "    function applyFit(){" +
+              "      document.documentElement.style.zoom='1';" +
+              "      var iw=window.innerWidth||document.documentElement.clientWidth;" +
+              "      var sw=document.documentElement.scrollWidth;" +
+              "      if(iw>0 && sw>iw+8){" +
+              "        var z=Math.max(0.45, Math.min(1, iw/sw));" +
+              "        document.documentElement.style.zoom=z.toFixed(3);" +
+              "      }" +
+              "    }" +
+              "    applyFit();" +
+              "    setTimeout(applyFit, 450);" +
+              "    setTimeout(applyFit, 1200);" +
+              "  }catch(e){}" +
+              "})();";
+
+            public static final String WEB_FIT_RESET_JS =
+              "(function(){" +
+              "  try{" +
+              "    var st=document.getElementById('__endcar_fit_style');if(st)st.remove();" +
+              "    document.documentElement.style.zoom='1';" +
+              "  }catch(e){}" +
               "})();";
 
             public static boolean isAdUrl(String rawUrl) {
@@ -330,7 +736,13 @@ jobs:
               s.setGeolocationEnabled(true);
               s.setUseWideViewPort(true);
               s.setLoadWithOverviewMode(true);
+              s.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING);
+              s.setSupportZoom(true);
+              s.setBuiltInZoomControls(true);
+              s.setDisplayZoomControls(false);
               s.setSupportMultipleWindows(false);
+              wv.setInitialScale(0);
+              wv.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
               String ua = s.getUserAgentString();
               if (ua != null) {
                 s.setUserAgentString(ua.replace("; wv)", ")").replace("; wv", ""));
@@ -348,6 +760,11 @@ jobs:
               this.context = context;
               this.webView = webView;
               this.overlayHost = overlayHost;
+              this.warpManager = EndcarWarpManager.getInstance(context);
+              this.warpListener = stateJson -> dispatchToJs(
+                "window.__endcarOnWarpStateChanged && window.__endcarOnWarpStateChanged(" + JSONObject.quote(stateJson) + ");"
+              );
+              this.warpManager.addListener(this.warpListener);
               mainHandler.post(() -> {
                 tts = new TextToSpeech(context.getApplicationContext(), status -> {
                   if (status == TextToSpeech.SUCCESS) {
@@ -378,6 +795,50 @@ jobs:
                   }
                 });
               });
+            }
+
+            @JavascriptInterface
+            public void toggleWarpVpn(boolean enable) {
+              mainHandler.post(() -> {
+                Activity act = (context instanceof Activity) ? (Activity) context : null;
+                warpManager.toggle(act, enable);
+              });
+            }
+
+            @JavascriptInterface
+            public String getWarpVpnState() {
+              return warpManager.getStateJson();
+            }
+
+            @JavascriptInterface
+            public void setWebFitMode(boolean fit) {
+              webFitMode = fit;
+              mainHandler.post(() -> {
+                updateFitButtonLabel();
+                if (overlayWebView != null && overlayWrapper != null && overlayWrapper.getVisibility() == View.VISIBLE) {
+                  overlayWebView.evaluateJavascript(fit ? WEB_FIT_JS : WEB_FIT_RESET_JS, null);
+                }
+              });
+            }
+
+            private void updateFitButtonLabel() {
+              if (fitToggleBtn != null) {
+                fitToggleBtn.setText(webFitMode ? "Sığdır: Açık" : "Normal Boyut");
+              }
+            }
+
+            private TextView createBarButton(String text, int fillHex, int strokeHex) {
+              TextView btn = new TextView(context);
+              btn.setText(text);
+              btn.setTextColor(Color.WHITE);
+              btn.setTextSize(12f);
+              btn.setPadding(24, 14, 24, 14);
+              GradientDrawable bg = new GradientDrawable();
+              bg.setColor(fillHex);
+              bg.setCornerRadius(28f);
+              bg.setStroke(2, strokeHex);
+              btn.setBackground(bg);
+              return btn;
             }
 
             @JavascriptInterface
@@ -418,8 +879,50 @@ jobs:
                 }
                 overlayAdBlock = adBlock;
                 if (overlayWrapper == null) {
-                  overlayWrapper = new FrameLayout(context);
+                  overlayWrapper = new LinearLayout(context);
+                  overlayWrapper.setOrientation(LinearLayout.VERTICAL);
                   overlayWrapper.setBackgroundColor(Color.parseColor("#090C12"));
+                  overlayWrapper.setFitsSystemWindows(true);
+
+                  LinearLayout topBar = new LinearLayout(context);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+                  topBar.setBackgroundColor(Color.parseColor("#101520"));
+                  topBar.setPadding(20, 14, 20, 14);
+
+                  TextView kokpitBtn = createBarButton("← Kokpit", Color.parseColor("#2563EB"), Color.parseColor("#8060A5FA"));
+                  kokpitBtn.setOnClickListener(v -> closeFullWebPage());
+                  topBar.addView(kokpitBtn);
+
+                  TextView backBtn = createBarButton("Geri", Color.parseColor("#1E293B"), Color.parseColor("#40FFFFFF"));
+                  LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  backLp.setMargins(12, 0, 0, 0);
+                  backBtn.setOnClickListener(v -> {
+                    if (overlayWebView != null && overlayWebView.canGoBack()) {
+                      overlayWebView.goBack();
+                    }
+                  });
+                  topBar.addView(backBtn, backLp);
+
+                  View spacer = new View(context);
+                  topBar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+                  fitToggleBtn = createBarButton(webFitMode ? "Sığdır: Açık" : "Normal Boyut", Color.parseColor("#0F766E"), Color.parseColor("#6010B981"));
+                  fitToggleBtn.setOnClickListener(v -> setWebFitMode(!webFitMode));
+                  topBar.addView(fitToggleBtn);
+
+                  TextView refreshBtn = createBarButton("↻", Color.parseColor("#1E293B"), Color.parseColor("#40FFFFFF"));
+                  LinearLayout.LayoutParams refLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  refLp.setMargins(12, 0, 0, 0);
+                  refreshBtn.setOnClickListener(v -> {
+                    if (overlayWebView != null) overlayWebView.reload();
+                  });
+                  topBar.addView(refreshBtn, refLp);
+
+                  overlayWrapper.addView(topBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                  ));
 
                   overlayWebView = new WebView(context);
                   overlayWebView.setBackgroundColor(Color.parseColor("#090C12"));
@@ -450,6 +953,8 @@ jobs:
                       CookieManager.getInstance().flush();
                       if (overlayAdBlock && loadedUrl != null && loadedUrl.contains("youtube")) {
                         view.evaluateJavascript(AD_BLOCK_JS, null);
+                      } else if (webFitMode && loadedUrl != null && !"about:blank".equals(loadedUrl)) {
+                        view.evaluateJavascript(WEB_FIT_JS, null);
                       }
                     }
                   });
@@ -467,30 +972,11 @@ jobs:
                       callback.invoke(origin, true, false);
                     }
                   });
-                  overlayWrapper.addView(overlayWebView, new FrameLayout.LayoutParams(
+                  overlayWrapper.addView(overlayWebView, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    0,
+                    1f
                   ));
-
-                  TextView kokpitBtn = new TextView(context);
-                  kokpitBtn.setText("← Kokpit");
-                  kokpitBtn.setTextColor(Color.WHITE);
-                  kokpitBtn.setTextSize(13f);
-                  kokpitBtn.setPadding(34, 18, 34, 18);
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(Color.parseColor("#CC111827"));
-                  bg.setCornerRadius(48f);
-                  bg.setStroke(2, Color.parseColor("#60FFFFFF"));
-                  kokpitBtn.setBackground(bg);
-                  kokpitBtn.setOnClickListener(v -> closeFullWebPage());
-
-                  FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                  );
-                  btnLp.gravity = Gravity.BOTTOM | Gravity.START;
-                  btnLp.setMargins(28, 28, 28, 36);
-                  overlayWrapper.addView(kokpitBtn, btnLp);
 
                   container.addView(overlayWrapper, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -498,6 +984,7 @@ jobs:
                   ));
                 }
 
+                updateFitButtonLabel();
                 overlayWrapper.setVisibility(View.VISIBLE);
                 overlayWrapper.bringToFront();
                 overlayWebView.loadUrl(url);
@@ -770,6 +1257,7 @@ jobs:
             }
 
             public void cleanup() {
+              warpManager.removeListener(warpListener);
               mainHandler.post(() -> {
                 speedTrackingActive = false;
                 if (locationManager != null && gpsListener != null) {
@@ -823,6 +1311,7 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
@@ -882,6 +1371,12 @@ jobs:
                   webView.addJavascriptInterface(nativeBridge, "EndcarBridge");
                 }
               }
+            }
+
+            @Override
+            protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+              super.onActivityResult(requestCode, resultCode, data);
+              EndcarWarpManager.getInstance(this).handleActivityResult(this, requestCode, resultCode);
             }
 
             @Override
@@ -1308,6 +1803,8 @@ jobs:
                     CookieManager.getInstance().flush();
                     if (url != null && url.contains("youtube")) {
                       view.evaluateJavascript(EndcarNativeBridge.AD_BLOCK_JS, null);
+                    } else if (url != null && !url.contains("appassets.androidplatform.net") && !"about:blank".equals(url)) {
+                      view.evaluateJavascript(EndcarNativeBridge.WEB_FIT_JS, null);
                     }
                   }
                 });
