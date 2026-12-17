@@ -16,18 +16,19 @@ interface EndamAssistantModalProps {
   onClose: () => void;
   onToggleAlwaysOn: (next: boolean) => void;
   onToggleListeningOnce: () => void;
+  onRequestMicAndListen: () => void;
   onSendCommand: (text: string) => void;
   onSpeakWelcome: () => void;
 }
 
 const QUICK_COMMANDS = [
   'YouTube aç',
+  'Web aç',
+  'Ekran yansıtma',
   'Park ettim',
   'Arabam nerede',
-  'YT Müzik aç',
   'Canlı TV aç',
   'Radyo çal',
-  'WhatsApp aç',
   'Uzun yolda dikkat edilecekler neler?',
 ];
 
@@ -44,6 +45,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
   onClose,
   onToggleAlwaysOn,
   onToggleListeningOnce,
+  onRequestMicAndListen,
   onSendCommand,
   onSpeakWelcome,
 }) => {
@@ -206,7 +208,16 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
           </div>
 
           {voiceError && (
-            <p className="mt-2 text-xs font-medium text-red-500">{voiceError}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+              <p className="text-xs font-medium text-amber-400">{voiceError}</p>
+              <button
+                type="button"
+                onClick={onRequestMicAndListen}
+                className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600"
+              >
+                İzin Ver ve Dinle
+              </button>
+            </div>
           )}
         </div>
 

@@ -30,6 +30,7 @@ import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface AppsLauncherViewProps {
   shortcuts: AppShortcut[];
+  openAppsInEndcar: boolean;
   onRemoveShortcut: (id: string) => void;
   onOpenPhoneAppPicker: () => void;
 }
@@ -103,6 +104,7 @@ function playGentleChime() {
 
 export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
   shortcuts,
+  openAppsInEndcar,
   onRemoveShortcut,
   onOpenPhoneAppPicker,
 }) => {
@@ -179,22 +181,30 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
   }, [fullscreenApp]);
 
   const launchInFullscreen = (name: string, rawUrl: string, packageName?: string) => {
-    // If this shortcut represents a native phone app & we're inside ENDCAR APK, launch native app directly!
-    if (packageName && isAndroidApkBridgeAvailable()) {
-      const ok = launchPhonePackageOrUrl(packageName, rawUrl);
-      if (ok) return;
-    }
-    // For social/external sites that block iframe embedding (WhatsApp, Instagram, Maps), open externally cleanly
-    if (
-      /wa\.me|whatsapp\.com|instagram\.com|facebook\.com|x\.com|twitter\.com|tiktok\.com|t\.me|telegram\.org|google\.com\/maps|yandex\.com/i.test(
-        rawUrl
-      )
-    ) {
-      launchPhonePackageOrUrl(packageName, rawUrl);
+    const cleanUrl = rawUrl.trim();
+    const isHttp = /^https?:\/\//i.test(cleanUrl);
+
+    // Keep apps inside ENDCAR's own ad-blocked WebView / built-in browser whenever enabled
+    if (openAppsInEndcar && isHttp) {
+      launchPhonePackageOrUrl(packageName, cleanUrl, true, name);
       return;
     }
 
-    const normalized = normalizeEmbedUrl(rawUrl);
+    if (packageName && isAndroidApkBridgeAvailable()) {
+      const ok = launchPhonePackageOrUrl(packageName, cleanUrl, false, name);
+      if (ok) return;
+    }
+
+    if (
+      /wa\.me|whatsapp\.com|instagram\.com|facebook\.com|x\.com|twitter\.com|tiktok\.com|t\.me|telegram\.org|google\.com\/maps|yandex\.com/i.test(
+        cleanUrl
+      )
+    ) {
+      launchPhonePackageOrUrl(packageName, cleanUrl, true, name);
+      return;
+    }
+
+    const normalized = normalizeEmbedUrl(cleanUrl);
     const mode = detectMediaMode(normalized);
     setFullscreenApp({ name, url: normalized, mode });
     window.setTimeout(() => {
@@ -656,7 +666,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
 
             <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/8">
               {[
-                { name: 'WhatsApp', pkg: 'com.whatsapp', url: 'https://wa.me/' },
+                { name: 'WhatsApp', pkg: 'com.whatsapp', url: 'https://web.whatsapp.com' },
                 { name: 'Instagram', pkg: 'com.instagram.android', url: 'https://www.instagram.com' },
                 { name: 'Telegram', pkg: 'org.telegram.messenger', url: 'https://web.telegram.org' },
                 { name: 'X (Twitter)', pkg: 'com.twitter.android', url: 'https://x.com' },
@@ -666,7 +676,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                 <button
                   key={soc.name}
                   type="button"
-                  onClick={() => launchPhonePackageOrUrl(soc.pkg, soc.url)}
+                  onClick={() => launchPhonePackageOrUrl(soc.pkg, soc.url, openAppsInEndcar, soc.name)}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200"
                 >
                   <span>{soc.name}</span>

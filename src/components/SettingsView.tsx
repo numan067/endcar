@@ -34,6 +34,7 @@ import type {
   ScreenMode,
   UiScale,
 } from '../types/endcar';
+import { requestAllAppPermissions } from '../utils/nativeBridge';
 import { ENDCAR_LOGO_SRC, PWAInstallButton } from './PWAInstallButton';
 
 export type SettingsCategory =
@@ -532,6 +533,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Uygulamaları ENDCAR İçinde Aç</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Web kısayolları ve uyumlu uygulamalar dışarı çıkmadan kokpit içinde tam ekran açılır
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.openAppsInEndcar}
+              onClick={() => onUpdateSettings({ openAppsInEndcar: !settings.openAppsInEndcar })}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+                settings.openAppsInEndcar ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+              }`}
+            >
+              <span
+                className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  settings.openAppsInEndcar ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
           <div className="border-t border-slate-100 pt-3 dark:border-white/8">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Kokpite Eklenen Uygulamalar ({customShortcuts.length})
@@ -672,7 +697,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <PWAInstallButton />
           </div>
 
-          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex flex-wrap gap-2.5 border-t border-slate-100 pt-4 dark:border-white/8">
+            <button
+              type="button"
+              onClick={() => void requestAllAppPermissions()}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Tüm İzinleri İste (Mikrofon · Konum · Bildirim)</span>
+            </button>
             <button
               type="button"
               onClick={onResetAll}

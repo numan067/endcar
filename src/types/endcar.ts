@@ -2,6 +2,8 @@ export type EndcarTab =
   | 'cockpit'
   | 'speedometer'
   | 'phone-apps'
+  | 'web'
+  | 'mirror'
   | 'youtube'
   | 'ytmusic'
   | 'tv'
@@ -91,6 +93,7 @@ export interface EndcarSettings {
   autoFullscreenVideo: boolean;
   youtubeAdBlock: boolean;
   preferredMapApp: MapProvider;
+  openAppsInEndcar: boolean;
 }
 
 export interface DriverProfile {

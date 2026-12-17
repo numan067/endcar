@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { IPTV_TR_PUBLIC_URL } from '../data/defaults';
 import type { ScreenMode, TvChannel } from '../types/endcar';
+import { launchPhonePackageOrUrl } from '../utils/nativeBridge';
 import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface LiveTvViewProps {
@@ -47,7 +48,7 @@ const CATEGORIES: Array<'Tümü' | 'Favoriler' | TvChannel['category']> = [
   'Özel',
 ];
 
-function parseM3U(content: string): TvChannel[] {
+export function parseM3U(content: string): TvChannel[] {
   const lines = content.split(/\r?\n/);
   const parsed: TvChannel[] = [];
   let pendingName = '';
@@ -64,31 +65,33 @@ function parseM3U(content: string): TvChannel[] {
     } else if (!line.startsWith('#') && /^https?:\/\//i.test(line)) {
       const cleanName = pendingName || `Kanal ${parsed.length + 1}`;
       const mappedCategory: TvChannel['category'] =
-        /haber|news/i.test(pendingGroup) || /haber/i.test(cleanName)
+        /haber|news/i.test(pendingGroup) || /haber|tv\s*100|halk|sözcü|tele1|global|bloomberg|ntv|cnn/i.test(cleanName)
           ? 'Haber'
           : /spor|sport/i.test(pendingGroup) || /spor/i.test(cleanName)
             ? 'Spor'
-            : /belgesel|doc/i.test(pendingGroup)
+            : /belgesel|doc|kültür/i.test(pendingGroup) || /belgesel/i.test(cleanName)
               ? 'Belgesel'
-              : /müzik|music/i.test(pendingGroup)
+              : /müzik|music/i.test(pendingGroup) || /müzik|power|kral|dream|number/i.test(cleanName)
                 ? 'Müzik'
-                : /çocuk|kids/i.test(pendingGroup)
+                : /çocuk|kids/i.test(pendingGroup) || /çocuk|minika|cartoon/i.test(cleanName)
                   ? 'Çocuk'
-                  : 'Özel';
+                  : /trt|atv|show|kanal|star|now|fox|tv8|beyaz|ulusal/i.test(cleanName)
+                    ? 'Ulusal'
+                    : 'Özel';
 
       parsed.push({
-        id: `m3u-${Date.now()}-${parsed.length}`,
+        id: `m3u-${parsed.length}-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`,
         name: cleanName.slice(0, 48),
         category: mappedCategory,
         streamUrl: line,
         streamType: 'hls',
         shortCode: cleanName.replace(/[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]/g, '').slice(0, 4).toUpperCase() || 'TV',
-        description: `${pendingGroup} · M3U Akışı`,
+        description: `${pendingGroup} · Canlı Akış`,
         isCustom: true,
       });
       pendingName = '';
     }
-    if (parsed.length >= 45) break;
+    if (parsed.length >= 250) break;
   }
   return parsed;
 }
@@ -483,6 +486,21 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   >
                     <Plus className="h-4 w-4" />
                     IPTV / M3U Ekle
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      launchPhonePackageOrUrl(
+                        undefined,
+                        `https://www.google.com/search?q=${encodeURIComponent(activeChannel.name + ' canlı izle')}`,
+                        true,
+                        activeChannel.name
+                      )
+                    }
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
+                  >
+                    <Tv className="h-4 w-4" />
+                    Web Oynatıcıda Aç
                   </button>
                 </div>
               </div>

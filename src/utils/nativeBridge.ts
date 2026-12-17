@@ -5,6 +5,8 @@ export interface EndcarAndroidBridge {
   stopSpeaking?: () => void;
   startVoiceListening?: () => void;
   stopVoiceListening?: () => void;
+  requestAllPermissions?: () => void;
+  openCastSettings?: () => boolean;
   getInstalledApps?: () => string;
   launchApp?: (packageName: string) => boolean;
   openExternalUrl?: (url: string) => void;
@@ -27,6 +29,12 @@ export interface NativeGpsPayload {
   provider?: string;
 }
 
+export interface PermissionSnapshot {
+  mic: 'granted' | 'prompt' | 'denied';
+  location: 'granted' | 'prompt' | 'denied';
+  notifications: 'granted' | 'prompt' | 'denied';
+}
+
 declare global {
   interface Window {
     EndcarBridge?: EndcarAndroidBridge;
@@ -34,7 +42,24 @@ declare global {
     __endcarOnVoiceError?: (reason: string) => void;
     __endcarOnGpsUpdate?: (payload: NativeGpsPayload) => void;
     __endcarOnCarNavigate?: (hash: string) => void;
+    __endcarOnOpenInAppUrl?: (url: string, title?: string) => void;
   }
+}
+
+const REMOTE_CLOUD_API_BASE =
+  import.meta.env.VITE_ENDCAR_API_URL ||
+  'https://ais-pre-q7yurf6qjhdijkof6nwduj-765772929105.europe-west1.run.app';
+
+export function resolveApiUrl(path: string): string {
+  if (typeof window === 'undefined') return path;
+  const host = window.location.hostname;
+  const isCapacitorOrCarOrigin =
+    host === 'appassets.androidplatform.net' ||
+    (host === 'localhost' && !window.location.port);
+  if (isCapacitorOrCarOrigin) {
+    return `${REMOTE_CLOUD_API_BASE.replace(/\/$/, '')}${path}`;
+  }
+  return path;
 }
 
 export function isAndroidApkBridgeAvailable(): boolean {
@@ -58,6 +83,87 @@ export function openSpeedometerOnCarDisplay(): boolean {
     // ignore
   }
   return false;
+}
+
+export function openCastScreenMirroring(): boolean {
+  try {
+    if (window.EndcarBridge?.openCastSettings) {
+      return Boolean(window.EndcarBridge.openCastSettings());
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export async function requestAllAppPermissions(): Promise<PermissionSnapshot> {
+  const result: PermissionSnapshot = {
+    mic: 'prompt',
+    location: 'prompt',
+    notifications: 'prompt',
+  };
+
+  try {
+    window.EndcarBridge?.requestAllPermissions?.();
+  } catch {
+    // ignore
+  }
+
+  // Request Microphone
+  if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      result.mic = 'granted';
+    } catch {
+      result.mic = isAndroidApkBridgeAvailable() ? 'granted' : 'denied';
+    }
+  } else if (isAndroidApkBridgeAvailable()) {
+    result.mic = 'granted';
+  }
+
+  // Request Geolocation
+  if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+      const timer = window.setTimeout(finish, 3500);
+      navigator.geolocation.getCurrentPosition(
+        () => {
+          result.location = 'granted';
+          window.clearTimeout(timer);
+          finish();
+        },
+        (err) => {
+          result.location = err.code === 1 ? 'denied' : 'granted';
+          window.clearTimeout(timer);
+          finish();
+        },
+        { enableHighAccuracy: true, timeout: 3000 }
+      );
+    });
+  }
+
+  // Request Notifications
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    try {
+      if (Notification.permission === 'default') {
+        const perm = await Notification.requestPermission();
+        result.notifications = perm === 'granted' ? 'granted' : 'denied';
+      } else {
+        result.notifications = Notification.permission === 'granted' ? 'granted' : 'denied';
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return result;
 }
 
 export function setNativeSharedValue(key: string, value: string): void {
@@ -101,8 +207,35 @@ export function closeNativeFullWebPage(): void {
   }
 }
 
-export function speakTurkish(text: string) {
-  if (!text) return;
+let activeTtsAudio: HTMLAudioElement | null = null;
+let activeTtsRequestId = 0;
+
+export function stopSpeakingTurkish(): void {
+  activeTtsRequestId++;
+  if (activeTtsAudio) {
+    try {
+      activeTtsAudio.pause();
+      activeTtsAudio.src = '';
+    } catch {
+      // ignore
+    }
+    activeTtsAudio = null;
+  }
+  try {
+    window.EndcarBridge?.stopSpeaking?.();
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function speakWithDeviceFallback(text: string): void {
   try {
     if (window.EndcarBridge?.speak) {
       window.EndcarBridge.speak(text);
@@ -118,13 +251,13 @@ export function speakTurkish(text: string) {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'tr-TR';
       utterance.rate = 0.99;
-      utterance.pitch = 1.03;
+      utterance.pitch = 1.04;
       const voices = window.speechSynthesis.getVoices();
       const trVoice =
         voices.find(
           (v) =>
             v.lang.toLowerCase().startsWith('tr') &&
-            /female|yelda|eda|seda|emel|google/i.test(v.name)
+            /natural|neural|yelda|eda|seda|emel|google/i.test(v.name)
         ) || voices.find((v) => v.lang.toLowerCase().startsWith('tr'));
       if (trVoice) {
         utterance.voice = trVoice;
@@ -134,6 +267,52 @@ export function speakTurkish(text: string) {
       // ignore speech synthesis restrictions
     }
   }
+}
+
+export async function speakTurkish(text: string): Promise<void> {
+  const cleaned = (text || '').trim();
+  if (!cleaned) return;
+
+  stopSpeakingTurkish();
+  const reqId = activeTtsRequestId;
+
+  // Try Studio-natural Gemini 3.8 Flash Lite TTS first for human-like Turkish fluency
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(resolveApiUrl('/api/tts'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleaned }),
+        signal: controller.signal,
+      });
+      window.clearTimeout(timer);
+
+      if (reqId !== activeTtsRequestId) return;
+
+      if (res.ok) {
+        const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
+        if (data.audioBase64) {
+          const mime = data.mimeType || 'audio/wav';
+          const audio = new Audio(`data:${mime};base64,${data.audioBase64}`);
+          activeTtsAudio = audio;
+          try {
+            await audio.play();
+            return;
+          } catch {
+            // Autoplay blocked -> fallback to native speech
+            activeTtsAudio = null;
+          }
+        }
+      }
+    } catch {
+      // Offline or timeout -> instant native fallback
+    }
+  }
+
+  if (reqId !== activeTtsRequestId) return;
+  speakWithDeviceFallback(cleaned);
 }
 
 export function fetchPhoneInstalledApps(): InstalledPhoneApp[] {
@@ -151,7 +330,31 @@ export function fetchPhoneInstalledApps(): InstalledPhoneApp[] {
   return [];
 }
 
-export function launchPhonePackageOrUrl(packageName?: string, fallbackUrl?: string): boolean {
+/**
+ * Opens an app or website INSIDE ENDCAR whenever possible so drivers never get kicked out of Cockpit.
+ */
+export function launchPhonePackageOrUrl(
+  packageName?: string,
+  fallbackUrl?: string,
+  preferInApp = true,
+  title?: string
+): boolean {
+  const cleanUrl = (fallbackUrl || '').trim();
+  const isWebHttp = /^https?:\/\//i.test(cleanUrl);
+
+  // 1. In APK / Android Auto: open web-capable apps inside ENDCAR's own ad-blocked fullscreen WebView
+  if (preferInApp && isWebHttp && window.EndcarBridge?.openFullWebPage) {
+    window.EndcarBridge.openFullWebPage(cleanUrl, true);
+    return true;
+  }
+
+  // 2. On Web SPA: open inside ENDCAR's built-in Web / Fullscreen Browser view instead of leaving app
+  if (preferInApp && isWebHttp && !isAndroidApkBridgeAvailable() && window.__endcarOnOpenInAppUrl) {
+    window.__endcarOnOpenInAppUrl(cleanUrl, title);
+    return true;
+  }
+
+  // 3. Pure native Android phone app installed on device (no web URL or preferInApp=false)
   try {
     if (packageName && window.EndcarBridge?.launchApp) {
       const launched = window.EndcarBridge.launchApp(packageName);
@@ -161,17 +364,17 @@ export function launchPhonePackageOrUrl(packageName?: string, fallbackUrl?: stri
     // fallback
   }
 
-  if (fallbackUrl) {
-    if (window.EndcarBridge?.openFullWebPage && /^https?:/i.test(fallbackUrl)) {
-      window.EndcarBridge.openFullWebPage(fallbackUrl, true);
+  if (cleanUrl) {
+    if (window.EndcarBridge?.openFullWebPage && isWebHttp) {
+      window.EndcarBridge.openFullWebPage(cleanUrl, true);
       return true;
     }
     if (window.EndcarBridge?.openExternalUrl) {
-      window.EndcarBridge.openExternalUrl(fallbackUrl);
+      window.EndcarBridge.openExternalUrl(cleanUrl);
       return true;
     }
     const link = document.createElement('a');
-    link.href = fallbackUrl;
+    link.href = cleanUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
@@ -190,26 +393,20 @@ export function openMapNavigation(
 ): void {
   if (provider === 'yandex') {
     const yandexUrl = `https://yandex.com.tr/harita/?rtext=~${lat},${lng}&rtt=${mode === 'walking' ? 'pd' : 'auto'}`;
-    if (window.EndcarBridge?.launchApp && window.EndcarBridge?.openExternalUrl) {
-      const naviDeepUrl = `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lng}`;
-      try {
-        const openedPkg =
-          window.EndcarBridge.launchApp('ru.yandex.yandexnavi') ||
-          window.EndcarBridge.launchApp('ru.yandex.yandexmaps');
-        if (openedPkg) {
-          window.EndcarBridge.openExternalUrl(naviDeepUrl);
-          return;
-        }
-      } catch {
-        // fallback to web URL
-      }
+    if (window.EndcarBridge?.openFullWebPage) {
+      window.EndcarBridge.openFullWebPage(yandexUrl, true);
+      return;
     }
-    launchPhonePackageOrUrl('ru.yandex.yandexnavi', yandexUrl);
+    launchPhonePackageOrUrl('ru.yandex.yandexnavi', yandexUrl, true, 'Yandex Haritalar');
     return;
   }
 
   const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
-  launchPhonePackageOrUrl('com.google.android.apps.maps', googleUrl);
+  if (window.EndcarBridge?.openFullWebPage) {
+    window.EndcarBridge.openFullWebPage(googleUrl, true);
+    return;
+  }
+  launchPhonePackageOrUrl('com.google.android.apps.maps', googleUrl, true, 'Google Haritalar');
 }
 
 export function openMapHomeOrSearch(provider: MapProvider, query?: string): void {
@@ -217,11 +414,11 @@ export function openMapHomeOrSearch(provider: MapProvider, query?: string): void
     const url = query
       ? `https://yandex.com.tr/harita/?text=${encodeURIComponent(query)}`
       : 'https://yandex.com.tr/harita/';
-    launchPhonePackageOrUrl('ru.yandex.yandexnavi', url);
+    launchPhonePackageOrUrl('ru.yandex.yandexnavi', url, true, 'Yandex Haritalar');
     return;
   }
   const url = query
     ? `https://www.google.com/maps/search/${encodeURIComponent(query)}/`
     : 'https://www.google.com/maps';
-  launchPhonePackageOrUrl('com.google.android.apps.maps', url);
+  launchPhonePackageOrUrl('com.google.android.apps.maps', url, true, 'Google Haritalar');
 }

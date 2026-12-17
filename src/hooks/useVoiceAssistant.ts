@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AssistantTurn } from '../types/endcar';
-import { isAndroidApkBridgeAvailable, speakTurkish } from '../utils/nativeBridge';
+import {
+  isAndroidApkBridgeAvailable,
+  requestAllAppPermissions,
+  speakTurkish,
+} from '../utils/nativeBridge';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -75,8 +79,12 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
         ? `Buyurun ${driverNameRef.current}, sizi dinliyorum.`
         : 'Buyurun, ben asistanınız Endam. Sizi dinliyorum.';
       setLastReply(greeting);
-      setHistory((prev) => [...prev.slice(-10), { role: 'user', text: clean }, { role: 'assistant', text: greeting }]);
-      speakTurkish(greeting);
+      setHistory((prev) => [
+        ...prev.slice(-10),
+        { role: 'user', text: clean },
+        { role: 'assistant', text: greeting },
+      ]);
+      void speakTurkish(greeting);
       return;
     }
 
@@ -87,7 +95,7 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
       if (reply) {
         setLastReply(reply);
         setHistory((prev) => [...prev.slice(-10), { role: 'assistant', text: reply }]);
-        speakTurkish(reply);
+        void speakTurkish(reply);
       }
     } finally {
       setIsThinking(false);
@@ -112,9 +120,25 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
     setIsListening(false);
   }, []);
 
+  const startNativeBridgeListening = useCallback(() => {
+    if (isAndroidApkBridgeAvailable() && window.EndcarBridge?.startVoiceListening) {
+      setVoiceError(null);
+      setIsListening(true);
+      window.EndcarBridge.startVoiceListening();
+      return true;
+    }
+    return false;
+  }, []);
+
   const startListening = useCallback(() => {
     setVoiceError(null);
     permissionBlockedRef.current = false;
+
+    // Inside Android APK / Android Auto: prefer native SpeechRecognizer directly to avoid Chromium WebView mic blocks
+    if (isAndroidApkBridgeAvailable() && window.EndcarBridge?.startVoiceListening) {
+      startNativeBridgeListening();
+      return;
+    }
 
     const Win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionLike;
@@ -123,11 +147,6 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
     const SpeechRec = Win.SpeechRecognition || Win.webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      if (isAndroidApkBridgeAvailable() && window.EndcarBridge?.startVoiceListening) {
-        setIsListening(true);
-        window.EndcarBridge.startVoiceListening();
-        return;
-      }
       setSpeechSupported(false);
       setVoiceError('Bu tarayıcıda ses tanıma desteklenmiyor. Aşağıdan yazılı komut verebilirsiniz.');
       return;
@@ -168,12 +187,14 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
 
       rec.onerror = (ev) => {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          if (startNativeBridgeListening()) return;
           permissionBlockedRef.current = true;
-          setVoiceError('Mikrofon izni verilmedi. Tarayıcı veya cihaz ayarlarından mikrofon izni verin.');
+          setVoiceError('Mikrofon izni verilmedi. Mikrofon butonuna dokunup izin verebilirsiniz.');
           setIsListening(false);
         } else if (ev.error === 'no-speech') {
           // Benign timeout while continuous listening
         } else if (ev.error === 'audio-capture') {
+          if (startNativeBridgeListening()) return;
           setVoiceError('Mikrofon bulunamadı.');
           setIsListening(false);
         }
@@ -194,15 +215,18 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
       rec.start();
       setIsListening(true);
     } catch {
-      if (isAndroidApkBridgeAvailable() && window.EndcarBridge?.startVoiceListening) {
-        setIsListening(true);
-        window.EndcarBridge.startVoiceListening();
-      } else {
+      if (!startNativeBridgeListening()) {
         setVoiceError('Sesli asistan başlatılamadı.');
         setIsListening(false);
       }
     }
-  }, [processTranscript]);
+  }, [processTranscript, startNativeBridgeListening]);
+
+  const requestMicAndListen = useCallback(async () => {
+    setVoiceError(null);
+    await requestAllAppPermissions();
+    startListening();
+  }, [startListening]);
 
   // Register Android APK native callback for SpeechRecognizer
   useEffect(() => {
@@ -213,18 +237,24 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
           if (alwaysOnRef.current) {
             window.EndcarBridge?.startVoiceListening?.();
           }
-        }, 550);
+        }, 700);
       } else {
         setIsListening(false);
       }
     };
     window.__endcarOnVoiceError = (reason: string) => {
-      if (alwaysOnRef.current && window.EndcarBridge?.startVoiceListening && reason !== 'PERMISSION') {
+      if (reason === 'PERMISSION') {
+        window.EndcarBridge?.requestAllPermissions?.();
+        setVoiceError('Cihaz mikrofon izni istendi. İzin verdikten sonra tekrar dokunun.');
+        setIsListening(false);
+        return;
+      }
+      if (alwaysOnRef.current && window.EndcarBridge?.startVoiceListening) {
         window.setTimeout(() => {
           if (alwaysOnRef.current) {
             window.EndcarBridge?.startVoiceListening?.();
           }
-        }, 900);
+        }, 1100);
       } else {
         setIsListening(false);
       }
@@ -265,6 +295,7 @@ export function useVoiceAssistant({ alwaysOn, driverName, onCommand }: UseVoiceA
     history,
     startListening,
     stopListening,
+    requestMicAndListen,
     submitManualCommand,
   };
 }

@@ -26,6 +26,11 @@ const VALID_ACTIONS = [
   "tv",
   "radio",
   "maps",
+  "web",
+  "mirror",
+  "web_shortcut",
+  "speedometer",
+  "phone_apps",
   "park_here",
   "where_is_car",
   "apps",
@@ -36,13 +41,112 @@ const VALID_ACTIONS = [
   "light_mode",
 ] as const;
 
+let cachedAi: GoogleGenAI | null = null;
+let cachedAudioAi: GoogleGenAI | null = null;
+
+function getAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  if (!cachedAi) {
+    cachedAi = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+  }
+  return cachedAi;
+}
+
+function getAudioAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  if (!cachedAudioAi) {
+    cachedAudioAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: "v1beta",
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+  }
+  return cachedAudioAi;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: "256kb" }));
 
+  // Allow Web preview, Capacitor APK (https://localhost), and Android Auto (appassets.androidplatform.net)
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (_req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Healthcheck
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, service: "endcar-assistant" });
+  });
+
+  // Studio-natural Turkish Voice TTS powered by Gemini 3.8 Flash Lite TTS
+  app.post("/api/tts", async (req, res) => {
+    const rawText = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!rawText) {
+      res.status(400).json({ error: "Metin boş olamaz." });
+      return;
+    }
+
+    const audioAi = getAudioAiClient();
+    if (!audioAi) {
+      res.status(503).json({ error: "Sunucu GEMINI_API_KEY yapılandırılmamış." });
+      return;
+    }
+
+    try {
+      const clipped = rawText.slice(0, 600);
+      const interaction = await audioAi.interactions.create({
+        model: "gemini-3.8-flash-lite-tts",
+        input: [
+          {
+            type: "text",
+            text: clipped,
+            annotations: [
+              {
+                type: "speech_metadata",
+                style:
+                  "Warm, natural, expressive, fluid native Turkish female co-pilot voice with crisp pronunciation and smooth human cadence",
+              },
+            ],
+          },
+        ],
+        response_format: { type: "audio" },
+        generation_config: {
+          speech_config: [
+            {
+              language: "tr-TR",
+              voice: "Kore",
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        res.status(502).json({ error: "Ses üretilemedi." });
+        return;
+      }
+
+      res.json({
+        audioBase64: audio.data,
+        mimeType: audio.mime_type || "audio/wav",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Ses sentezi hatası.";
+      res.status(502).json({ error: msg });
+    }
   });
 
   // Conversational Endam Voice Assistant powered by Gemini Interactions API
@@ -55,8 +159,8 @@ async function startServer() {
       return;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const ai = getAiClient();
+    if (!ai) {
       res.status(503).json({ error: "Sunucu GEMINI_API_KEY yapılandırılmamış." });
       return;
     }
@@ -69,18 +173,18 @@ async function startServer() {
 
     const recentHistory = Array.isArray(body.history)
       ? body.history
-          .slice(-6)
-          .map((h) => `${h.role === "user" ? driver : "Endam"}: ${String(h.text || "").slice(0, 240)}`)
+          .slice(-8)
+          .map((h) => `${h.role === "user" ? driver : "Endam"}: ${String(h.text || "").slice(0, 260)}`)
           .join("\n")
       : "";
 
     const systemInstruction = [
-      `Sen ENDCAR araç multimedya sisteminin akıcı, nazik, zeki ve doğal konuşan Türkçe sesli asistanı Endam'sın.`,
+      `Sen ENDCAR araç kokpitinin gerçek bir insan kadar akıcı, sıcakkanlı, zeki ve doğal konuşan Türkçe sesli asistanı Endam'sın.`,
       `Sürücünün adı: ${driver}. Varsayılan harita uygulaması: ${mapLabel}. ${parkInfo}`,
-      `Yanıtların araç içinde sesli okunacağı için kısa (1-3 cümle), akıcı, samimi ve doğal Türkçe olsun; asla markdown, yıldız, madde işareti veya emoji kullanma.`,
-      `Eğer sürücü YouTube, YT Müzik, Canlı TV, Radyo, Harita, Park Etme ("park ettim" / "park yerini kaydet"), "Arabam nerede", WhatsApp, Uygulamalar, Ayarlar, Ana Ekran (Kokpit), Gece Modu veya Gündüz Modu isterse uygun action alanını seç.`,
-      `Sohbet, yol tarifi bilgisi, genel sorular, hava durumu tavsiyesi, sürüş önerisi veya pratik bilgi sorularında action olarak "none" seç ve doğrudan yardımcı yanıt ver.`,
-      `Eğer sürücü belirli bir video, şarkı, kanal veya radyo istasyonu istiyorsa query alanına o ismi yaz.`,
+      `Konuşma tarzın tamamen doğal ve akıcı olmalı; robotik kalıplardan kaçın, günlük samimi ama saygılı bir Türkçe kullan. Kısa nefeslik cümlelerle 1-3 cümle halinde yanıt ver ki sesli okunduğunda kulağa orijinal bir insan seslendirmesi gibi gelsin. Asla markdown, yıldız, madde işareti veya emoji kullanma.`,
+      `Kullanıcı YouTube, YT Müzik, Canlı TV, Radyo, Harita, Web Tarayıcı ("web aç", "internete gir"), Ekran Yansıtma ("ekranı yansıt", "ekran yansıtma"), Web Kısayolu Ekle ("kısayol ekle"), Hız Göstergesi ("hızımı göster"), Telefondan Uygulama Seç ("uygulama ekle"), Park Etme ("park ettim"), "Arabam nerede", WhatsApp, Uygulamalar, Ayarlar, Kokpit, Gece Modu veya Gündüz Modu isterse uygun action alanını seç.`,
+      `Yol sohbeti, rota önerisi, trafik tavsiyesi, teknik soru veya günlük muhabbette action olarak "none" seç ve içten, akıcı şekilde sohbete devam et.`,
+      `Kullanıcı belirli bir kanal, radyo, şarkı, video veya web adresi söylediyse query alanına temiz adını yaz.`,
     ].join(" ");
 
     const fullPrompt = recentHistory
@@ -88,11 +192,6 @@ async function startServer() {
       : message;
 
     try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-      });
-
       const interaction = await ai.interactions.create({
         model: "gemini-4-hydrogen",
         input: fullPrompt,
@@ -107,7 +206,7 @@ async function startServer() {
             properties: {
               reply: {
                 type: "string",
-                description: "Doğal, akıcı Türkçe sesli yanıt (emoji ve markdown yok).",
+                description: "Doğal, akıcı insan üslubuyla Türkçe sesli yanıt (emoji ve markdown yok).",
               },
               action: {
                 type: "string",
@@ -116,7 +215,7 @@ async function startServer() {
               },
               query: {
                 type: "string",
-                description: "Varsa istasyon, kanal, uygulama veya video adı.",
+                description: "Varsa istasyon, kanal, uygulama, video veya web adresi.",
               },
             },
             required: ["reply", "action"],
@@ -129,7 +228,7 @@ async function startServer() {
       try {
         parsed = JSON.parse(raw);
       } catch {
-        parsed = { reply: raw || "Sizi anladım.", action: "none" };
+        parsed = { reply: raw || "Sizi dinliyorum.", action: "none" };
       }
 
       const action = VALID_ACTIONS.includes(parsed.action as (typeof VALID_ACTIONS)[number])

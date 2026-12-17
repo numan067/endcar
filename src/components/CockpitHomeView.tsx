@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookmarkPlus,
+  Cast,
   ChevronRight,
   Compass,
   Fuel,
@@ -46,9 +48,11 @@ interface CockpitHomeViewProps {
   speedKmh: number;
   gpsActive: boolean;
   gpsStatusText: string;
+  openAppsInEndcar: boolean;
   onNavigate: (tab: EndcarTab) => void;
   onOpenAssistant: () => void;
   onOpenPhoneAppPicker: () => void;
+  onOpenWebShortcutModal: () => void;
   onOpenSpeedometer: () => void;
   onParkHereQuick: () => void;
   onSpeakWelcome: () => void;
@@ -76,9 +80,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   speedKmh,
   gpsActive,
   gpsStatusText,
+  openAppsInEndcar,
   onNavigate,
   onOpenAssistant,
   onOpenPhoneAppPicker,
+  onOpenWebShortcutModal,
   onOpenSpeedometer,
   onParkHereQuick,
   onSpeakWelcome,
@@ -210,6 +216,36 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       onClick: handleWhereIsMyCar,
     },
     {
+      id: 'web',
+      title: 'Web',
+      subtitle: 'Dahili tarayıcı',
+      gradientClass:
+        'from-sky-950/55 via-[#121926] to-[#11141B] dark:from-[#16314A]/80 dark:via-[#131C2B] dark:to-[#11141A]',
+      iconBgClass: 'bg-sky-600/30 text-sky-300 border-sky-500/30',
+      icon: <Globe className="h-4 w-4" />,
+      onClick: () => onNavigate('web'),
+    },
+    {
+      id: 'mirror',
+      title: 'Ekran Yansıtma',
+      subtitle: 'Kablosuz & Android Auto',
+      gradientClass:
+        'from-violet-950/55 via-[#181526] to-[#11141B] dark:from-[#2C204D]/80 dark:via-[#19162B] dark:to-[#11141A]',
+      iconBgClass: 'bg-violet-600/30 text-violet-300 border-violet-500/30',
+      icon: <Cast className="h-4 w-4" />,
+      onClick: () => onNavigate('mirror'),
+    },
+    {
+      id: 'web-shortcut-add',
+      title: 'Web Kısayolu Ekle',
+      subtitle: 'Kokpite site sabitle',
+      gradientClass:
+        'from-blue-950/50 via-[#131823] to-[#11141B] dark:from-[#1B2C4A]/80 dark:via-[#141B29] dark:to-[#11141A]',
+      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
+      icon: <BookmarkPlus className="h-4 w-4" />,
+      onClick: onOpenWebShortcutModal,
+    },
+    {
       id: 'whatsapp',
       title: 'WhatsApp',
       subtitle: 'Mesaj ve hızlı arama',
@@ -217,7 +253,13 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         'from-teal-950/50 via-[#121C1B] to-[#11141A] dark:from-[#163932]/75 dark:via-[#131E1C] dark:to-[#11141A]',
       iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
       icon: <MessageCircle className="h-4 w-4" />,
-      onClick: () => launchPhonePackageOrUrl('com.whatsapp', 'https://wa.me/'),
+      onClick: () =>
+        launchPhonePackageOrUrl(
+          'com.whatsapp',
+          openAppsInEndcar ? 'https://web.whatsapp.com' : 'https://wa.me/',
+          openAppsInEndcar,
+          'WhatsApp'
+        ),
     },
     {
       id: 'apps-hub',
@@ -234,7 +276,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   const userPhoneCards: LauncherCard[] = customShortcuts.map((sc) => ({
     id: sc.id,
     title: sc.name,
-    subtitle: sc.subtitle || 'Telefon Uygulaması',
+    subtitle: sc.subtitle || (sc.category === 'Web' ? 'Web Kısayolu' : 'Telefon Uygulaması'),
     gradientClass:
       'from-slate-800/50 via-[#151822] to-[#11141A] dark:from-[#202636]/80 dark:via-[#151923] dark:to-[#11141A]',
     iconBgClass: 'bg-white/10 text-white border-white/15',
@@ -248,7 +290,13 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
     ) : (
       <Globe className="h-4 w-4" />
     ),
-    onClick: () => launchPhonePackageOrUrl(sc.packageName, sc.url),
+    onClick: () =>
+      launchPhonePackageOrUrl(
+        sc.packageName,
+        sc.url,
+        sc.category === 'Web' ? true : openAppsInEndcar,
+        sc.name
+      ),
   }));
 
   const allCards = [...cards, ...userPhoneCards];
