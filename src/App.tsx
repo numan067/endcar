@@ -56,11 +56,13 @@ import type {
   WarpVpnStatus,
 } from './types/endcar';
 import {
+  checkLatestEndcarRelease,
   closeNativeFullWebPage,
   getNativeSharedValue,
   getNativeWarpVpnStatus,
   isAndroidApkBridgeAvailable,
   launchPhonePackageOrUrl,
+  notifyEndcarUpdate,
   openMapNavigation,
   openSpeedometerOnCarDisplay,
   resolveApiUrl,
@@ -68,6 +70,7 @@ import {
   setNativeWarpVpnEnabled,
   setNativeWebFitMode,
   speakTurkish,
+  type EndcarReleaseCheckResult,
 } from './utils/nativeBridge';
 import { buildWelcomeGreeting } from './utils/turkish';
 
@@ -141,8 +144,13 @@ const TAB_LABELS: Record<EndcarTab, string> = {
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<EndcarTab>(parseHashTab);
-  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('root');
+  const [activeTab, setActiveTab] = useState<EndcarTab>(() => {
+    const h = window.location.hash.replace('#', '');
+    return h === 'settings-update' ? 'settings' : parseHashTab();
+  });
+  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>(() =>
+    window.location.hash.replace('#', '') === 'settings-update' ? 'update' : 'root'
+  );
   const [assistantModalOpen, setAssistantModalOpen] = useState(false);
   const [webShortcutModalOpen, setWebShortcutModalOpen] = useState(false);
   const [webInitialTarget, setWebInitialTarget] = useState<{ url: string; title?: string }>({
@@ -150,12 +158,29 @@ export default function App() {
     title: 'Google',
   });
   const [welcomeBanner, setWelcomeBanner] = useState<string | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<EndcarReleaseCheckResult | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
   useEffect(() => {
-    const onHashChange = () => setActiveTab(parseHashTab());
+    const onHashChange = () => {
+      const h = window.location.hash.replace('#', '');
+      if (h === 'settings-update') {
+        setActiveTab('settings');
+        setSettingsCategory('update');
+      } else {
+        setActiveTab(parseHashTab());
+      }
+    };
     window.addEventListener('hashchange', onHashChange);
     window.__endcarOnCarNavigate = (hash: string) => {
-      const clean = (hash || '').replace('#', '') as EndcarTab;
+      const cleanRaw = (hash || '').replace('#', '');
+      if (cleanRaw === 'settings-update') {
+        window.location.hash = '#settings-update';
+        setActiveTab('settings');
+        setSettingsCategory('update');
+        return;
+      }
+      const clean = cleanRaw as EndcarTab;
       if (clean) {
         window.location.hash = `#${clean}`;
         setActiveTab(clean);
@@ -332,6 +357,31 @@ export default function App() {
     void syncTrChannels();
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  // Automatic background update check & notification on startup
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const res = await checkLatestEndcarRelease();
+      if (cancelled) return;
+      setAvailableUpdate(res);
+      if (res.hasUpdate) {
+        const updateKey = `${res.latestVersion}_${res.latestVersionCode}`;
+        const lastNotified = readStorage<string>('endcar_notified_update_v1', '');
+        if (lastNotified !== updateKey) {
+          writeStorage('endcar_notified_update_v1', updateKey);
+          notifyEndcarUpdate(
+            `ENDCAR v${res.latestVersion} Güncellemesi`,
+            'Yeni ENDCAR güncellemesi yayınlandı. Ayarlar > Güncelleme bölümünden tek dokunuşla yükleyebilirsiniz.'
+          );
+        }
+      }
+    }, 3200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -1058,6 +1108,30 @@ export default function App() {
             </div>
           )}
 
+          {/* Update Available Notification Banner */}
+          {availableUpdate?.hasUpdate && !updateBannerDismissed && !(activeTab === 'settings' && settingsCategory === 'update') && (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('settings');
+                  setSettingsCategory('update');
+                }}
+                className="min-w-0 flex-1 text-left font-semibold hover:underline"
+              >
+                Yeni ENDCAR güncellemesi hazır (v{availableUpdate.latestVersion}) — Uygulama içinden güncellemek için dokunun
+              </button>
+              <button
+                type="button"
+                onClick={() => setUpdateBannerDismissed(true)}
+                aria-label="Güncelleme bildirimini gizle"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-emerald-500/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {/* Toast Notification Banner */}
           {welcomeBanner && (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-600/12 px-3.5 py-2.5 text-xs font-medium text-blue-600 dark:text-blue-300 sm:text-sm">
@@ -1269,6 +1343,7 @@ export default function App() {
               warpStatus={warpStatus}
               customShortcuts={customShortcuts}
               activeCategory={settingsCategory}
+              availableUpdate={availableUpdate}
               onChangeCategory={setSettingsCategory}
               onUpdateSettings={updateSettings}
               onToggleWarpVpn={handleToggleWarpVpn}

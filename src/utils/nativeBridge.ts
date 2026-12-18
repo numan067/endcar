@@ -21,6 +21,9 @@ export interface EndcarAndroidBridge {
   isCarConnected?: () => boolean;
   setSharedValue?: (key: string, value: string) => void;
   getSharedValue?: (key: string) => string;
+  getAppVersionInfo?: () => string;
+  showUpdateNotification?: (title: string, body: string) => void;
+  downloadAndInstallApk?: (apkUrl: string) => void;
 }
 
 export interface NativeGpsPayload {
@@ -38,6 +41,25 @@ export interface PermissionSnapshot {
   notifications: 'granted' | 'prompt' | 'denied';
 }
 
+export interface NativeUpdateState {
+  status: 'idle' | 'downloading' | 'installing' | 'permission' | 'error';
+  progress: number;
+  message: string;
+}
+
+export interface EndcarReleaseCheckResult {
+  hasUpdate: boolean;
+  installedVersion: string;
+  installedVersionCode: number;
+  latestVersion: string;
+  latestVersionCode: number;
+  notes: string;
+  apkUrl: string;
+  htmlUrl: string;
+  publishedAt?: string;
+  repoPrivateOrUnavailable?: boolean;
+}
+
 declare global {
   interface Window {
     EndcarBridge?: EndcarAndroidBridge;
@@ -47,6 +69,7 @@ declare global {
     __endcarOnCarNavigate?: (hash: string) => void;
     __endcarOnOpenInAppUrl?: (url: string, title?: string) => void;
     __endcarOnWarpStateChanged?: (stateJson: string) => void;
+    __endcarOnUpdateState?: (stateJson: string) => void;
   }
 }
 
@@ -239,6 +262,172 @@ export function getNativeWarpVpnStatus(): WarpVpnStatus | null {
   } catch {
     return null;
   }
+}
+
+export const ENDCAR_DEFAULT_APK_URL =
+  'https://github.com/numan067/endcar/releases/download/latest/ENDCAR.apk';
+export const ENDCAR_RELEASES_HTML_URL = 'https://github.com/numan067/endcar/releases';
+
+export function getInstalledAppVersion(): { versionName: string; versionCode: number } {
+  try {
+    const raw = window.EndcarBridge?.getAppVersionInfo?.();
+    if (raw) {
+      const parsed = JSON.parse(raw) as { versionName?: string; versionCode?: number };
+      if (parsed.versionName) {
+        return {
+          versionName: parsed.versionName,
+          versionCode: Number(parsed.versionCode) || 150,
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  const envVer = (import.meta.env.VITE_ENDCAR_VERSION as string | undefined) || '1.5.0';
+  const envRun = Number(import.meta.env.VITE_ENDCAR_VERSION_CODE || '0');
+  return {
+    versionName: envVer,
+    versionCode: envRun > 0 ? 150 + envRun : 150,
+  };
+}
+
+export function notifyEndcarUpdate(title: string, body: string): void {
+  try {
+    window.EndcarBridge?.showUpdateNotification?.(title, body);
+  } catch {
+    // ignore
+  }
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    try {
+      if (Notification.permission === 'granted') {
+        new Notification(title, {
+          body,
+          icon: '/assets/aistudio/1797375044048_6e6c06a7.jpg',
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function startInAppApkUpdate(apkUrl = ENDCAR_DEFAULT_APK_URL): boolean {
+  try {
+    if (window.EndcarBridge?.downloadAndInstallApk) {
+      window.EndcarBridge.downloadAndInstallApk(apkUrl);
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+export async function checkLatestEndcarRelease(): Promise<EndcarReleaseCheckResult> {
+  const installed = getInstalledAppVersion();
+  const baseResult: EndcarReleaseCheckResult = {
+    hasUpdate: false,
+    installedVersion: installed.versionName,
+    installedVersionCode: installed.versionCode,
+    latestVersion: installed.versionName,
+    latestVersionCode: installed.versionCode,
+    notes: 'En son kararlı sürüm kullanılmakta.',
+    apkUrl: ENDCAR_DEFAULT_APK_URL,
+    htmlUrl: ENDCAR_RELEASES_HTML_URL,
+  };
+
+  // 1. Try GitHub Releases API (works reliably for public repos)
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 7000);
+    const res = await fetch('https://api.github.com/repos/numan067/endcar/releases/latest', {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    window.clearTimeout(timer);
+
+    if (res.status === 404 || res.status === 403) {
+      return {
+        ...baseResult,
+        repoPrivateOrUnavailable: true,
+        notes: 'GitHub deposu henüz public değil veya sürüm bulunamadı. Repoyu public yaptıktan sonra otomatik kontrol aktif olacaktır.',
+      };
+    }
+
+    if (res.ok) {
+      const data = (await res.json()) as {
+        tag_name?: string;
+        name?: string;
+        body?: string;
+        html_url?: string;
+        published_at?: string;
+        assets?: Array<{
+          name?: string;
+          browser_download_url?: string;
+          updated_at?: string;
+        }>;
+      };
+
+      const apkAsset = data.assets?.find((a) => a.name?.toLowerCase().endsWith('.apk'));
+      const verJsonAsset = data.assets?.find((a) => a.name?.toLowerCase() === 'version.json');
+
+      let remoteVersion = (data.name || data.tag_name || '').replace(/^ENDCAR\s*/i, '').replace(/^v/i, '').trim();
+      let remoteCode = 0;
+      let remoteNotes =
+        data.body || 'Yeni ENDCAR sürümü yayınlandı. Uygulama içinden tek tıkla güncelleyebilirsiniz.';
+      let remoteApkUrl = apkAsset?.browser_download_url || ENDCAR_DEFAULT_APK_URL;
+      let publishedAt = apkAsset?.updated_at || data.published_at;
+
+      if (verJsonAsset?.browser_download_url) {
+        try {
+          const vRes = await fetch(verJsonAsset.browser_download_url, { cache: 'no-store' });
+          if (vRes.ok) {
+            const vj = (await vRes.json()) as {
+              version?: string;
+              versionCode?: number;
+              notes?: string;
+              apkUrl?: string;
+              publishedAt?: string;
+            };
+            if (vj.version) remoteVersion = vj.version.replace(/^v/i, '');
+            if (vj.versionCode) remoteCode = Number(vj.versionCode);
+            if (vj.notes) remoteNotes = vj.notes;
+            if (vj.apkUrl) remoteApkUrl = vj.apkUrl;
+            if (vj.publishedAt) publishedAt = vj.publishedAt;
+          }
+        } catch {
+          // ignore version.json fetch error
+        }
+      }
+
+      if (!remoteVersion || remoteVersion === 'latest' || remoteVersion === 'Android APK') {
+        remoteVersion = installed.versionName;
+      }
+
+      const hasNewerCode = remoteCode > installed.versionCode;
+      const hasNewerName =
+        remoteVersion !== installed.versionName &&
+        remoteVersion.localeCompare(installed.versionName, undefined, { numeric: true }) > 0;
+
+      const hasUpdate = hasNewerCode || hasNewerName;
+
+      return {
+        hasUpdate,
+        installedVersion: installed.versionName,
+        installedVersionCode: installed.versionCode,
+        latestVersion: remoteVersion,
+        latestVersionCode: remoteCode || installed.versionCode,
+        notes: remoteNotes,
+        apkUrl: remoteApkUrl,
+        htmlUrl: data.html_url || ENDCAR_RELEASES_HTML_URL,
+        publishedAt,
+      };
+    }
+  } catch {
+    // network error
+  }
+
+  return baseResult;
 }
 
 export interface CloudflareTraceInfo {

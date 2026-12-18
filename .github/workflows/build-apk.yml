@@ -27,7 +27,26 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Android Debug Keystore (consistent updates)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: endcar-debug-keystore-v1
+
+      - name: Ensure persistent debug keystore exists
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ENDCAR,O=ENDCAR,C=TR"
+          fi
+
       - name: Install web dependencies & build dist
+        env:
+          VITE_ENDCAR_VERSION: 1.5.${{ github.run_number }}
+          VITE_ENDCAR_VERSION_CODE: ${{ github.run_number }}
         run: |
           npm install --legacy-peer-deps
           npm run build
@@ -38,12 +57,22 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Android Auto Car App, Projected, Media, WebKit & WireGuard VPN dependencies
+      - name: Add Android Auto Car App, Projected, Media, WebKit, WireGuard VPN & Version Bump
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           GRADLE="android/app/build.gradle"
           python3 - <<'PYEOF'
+          import os, re
+          run_num = int(os.environ.get("RUN_NUMBER", "1"))
+          ver_code = 150 + run_num
+          ver_name = f"1.5.{run_num}"
+
           with open("android/app/build.gradle", "r", encoding="utf-8") as f:
               g = f.read()
+
+          g = re.sub(r'versionCode\s+\d+', f'versionCode {ver_code}', g)
+          g = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', g)
 
           if "coreLibraryDesugaringEnabled" not in g:
               if "compileOptions {" in g:
@@ -128,6 +157,14 @@ jobs:
           </automotiveApp>
           EOF
 
+          cat <<'EOF' > "$RES/xml/endcar_update_paths.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths>
+              <cache-path name="endcar_apk_cache" path="." />
+              <external-files-path name="endcar_apk_downloads" path="Download/" />
+          </paths>
+          EOF
+
           python3 - <<'PYEOF'
           with open("android/app/src/main/AndroidManifest.xml", "r", encoding="utf-8") as f:
               content = f.read()
@@ -138,6 +175,7 @@ jobs:
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
               <uses-permission android:name="android.permission.BLUETOOTH" />
               <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -171,6 +209,16 @@ jobs:
               )
 
           car_block = '''
+                  <provider
+                      android:name=".EndcarUpdateFileProvider"
+                      android:authorities="${applicationId}.endcar.updateprovider"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/endcar_update_paths" />
+                  </provider>
+
                   <meta-data
                       android:name="com.google.android.gms.car.application"
                       android:resource="@xml/automotive_app_desc" />
@@ -227,6 +275,15 @@ jobs:
           PYEOF
 
           JAVA_DIR="android/app/src/main/java/com/endcar/app"
+
+          cat <<'EOF' > "$JAVA_DIR/EndcarUpdateFileProvider.java"
+          package com.endcar.app;
+
+          import androidx.core.content.FileProvider;
+
+          public class EndcarUpdateFileProvider extends FileProvider {
+          }
+          EOF
 
           cat <<'EOF' > "$JAVA_DIR/EndcarWarpManager.java"
           package com.endcar.app;
@@ -559,9 +616,13 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
           import android.content.Context;
           import android.content.Intent;
           import android.content.SharedPreferences;
+          import android.content.pm.PackageInfo;
           import android.content.pm.PackageManager;
           import android.content.pm.ResolveInfo;
           import android.graphics.Bitmap;
@@ -602,9 +663,16 @@ jobs:
           import android.widget.TextView;
           import androidx.annotation.NonNull;
           import androidx.annotation.Nullable;
+          import androidx.core.app.NotificationCompat;
           import androidx.core.content.ContextCompat;
+          import androidx.core.content.FileProvider;
           import java.io.ByteArrayInputStream;
           import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
           import java.text.Collator;
           import java.util.ArrayList;
           import java.util.Collections;
@@ -1246,6 +1314,160 @@ jobs:
               } catch (Exception ignored) {}
             }
 
+            @JavascriptInterface
+            public String getAppVersionInfo() {
+              try {
+                PackageInfo pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                JSONObject o = new JSONObject();
+                o.put("versionName", pInfo.versionName != null ? pInfo.versionName : "1.5.0");
+                long code = Build.VERSION.SDK_INT >= 28 ? pInfo.getLongVersionCode() : pInfo.versionCode;
+                o.put("versionCode", code);
+                return o.toString();
+              } catch (Exception e) {
+                return "{\"versionName\":\"1.5.0\",\"versionCode\":150}";
+              }
+            }
+
+            @JavascriptInterface
+            public void showUpdateNotification(String title, String body) {
+              try {
+                NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm == null) return;
+                String channelId = "endcar_updates";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  NotificationChannel ch = new NotificationChannel(
+                    channelId,
+                    "ENDCAR Güncellemeleri",
+                    NotificationManager.IMPORTANCE_HIGH
+                  );
+                  ch.setDescription("Yeni ENDCAR sürüm ve APK güncelleme bildirimleri");
+                  nm.createNotificationChannel(ch);
+                }
+                Intent intent = new Intent(context, MainActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                intent.putExtra("open_update", true);
+                int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                  ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getActivity(context, 701, intent, piFlags);
+
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                  .setSmallIcon(R.mipmap.ic_launcher)
+                  .setContentTitle(title != null && !title.isEmpty() ? title : "ENDCAR Güncelleme Hazır")
+                  .setContentText(body != null ? body : "Yeni sürümü yüklemek için dokunun.")
+                  .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : "Yeni sürümü yüklemek için dokunun."))
+                  .setPriority(NotificationCompat.PRIORITY_HIGH)
+                  .setAutoCancel(true)
+                  .setContentIntent(pi);
+
+                nm.notify(7001, builder.build());
+              } catch (Exception ignored) {}
+            }
+
+            @JavascriptInterface
+            public void downloadAndInstallApk(String apkUrl) {
+              if (apkUrl == null || apkUrl.isEmpty()) return;
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                  if (!context.getPackageManager().canRequestPackageInstalls()) {
+                    emitUpdateState("permission", 0, "Güncellemeyi kurabilmek için 'Bu kaynaktan izin ver' seçeneğini açın, ardından tekrar ŞİMDİ GÜNCELLE butonuna dokunun.");
+                    Intent permIntent = new Intent(
+                      Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                      Uri.parse("package:" + context.getPackageName())
+                    );
+                    permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(permIntent);
+                    return;
+                  }
+                } catch (Exception ignored) {}
+              }
+
+              emitUpdateState("downloading", 0, "Güncelleme paketi indiriliyor...");
+              new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                  String currentUrl = apkUrl;
+                  for (int hop = 0; hop < 8; hop++) {
+                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "ENDCAR-Updater");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_PERM ||
+                        code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                        code == 303 || code == 307 || code == 308) {
+                      String loc = conn.getHeaderField("Location");
+                      conn.disconnect();
+                      if (loc == null || loc.isEmpty()) break;
+                      currentUrl = new URL(new URL(currentUrl), loc).toString();
+                      continue;
+                    }
+                    break;
+                  }
+
+                  if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    emitUpdateState("error", 0, "APK indirilemedi (HTTP " + (conn != null ? conn.getResponseCode() : 0) + ").");
+                    return;
+                  }
+
+                  int total = conn.getContentLength();
+                  File apkFile = new File(context.getCacheDir(), "ENDCAR-update.apk");
+                  if (apkFile.exists()) apkFile.delete();
+
+                  try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(apkFile)) {
+                    byte[] buf = new byte[16384];
+                    long downloaded = 0;
+                    int lastPct = -1;
+                    int read;
+                    while ((read = in.read(buf)) != -1) {
+                      out.write(buf, 0, read);
+                      downloaded += read;
+                      if (total > 0) {
+                        int pct = (int) Math.min(99, (downloaded * 100L) / total);
+                        if (pct != lastPct && (pct % 5 == 0 || pct >= 98)) {
+                          lastPct = pct;
+                          emitUpdateState("downloading", pct, "İndiriliyor... %" + pct);
+                        }
+                      }
+                    }
+                    out.flush();
+                  }
+
+                  emitUpdateState("installing", 100, "İndirme tamamlandı, yükleme ekranı açılıyor...");
+                  mainHandler.post(() -> {
+                    try {
+                      Uri contentUri = FileProvider.getUriForFile(
+                        context,
+                        context.getPackageName() + ".endcar.updateprovider",
+                        apkFile
+                      );
+                      Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                      installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                      installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      context.startActivity(installIntent);
+                    } catch (Exception ex) {
+                      emitUpdateState("error", 0, "Yükleyici başlatılamadı: " + ex.getMessage());
+                    }
+                  });
+                } catch (Exception e) {
+                  emitUpdateState("error", 0, "İndirme hatası: " + (e.getMessage() != null ? e.getMessage() : "Bağlantı kesildi"));
+                } finally {
+                  if (conn != null) conn.disconnect();
+                }
+              }).start();
+            }
+
+            private void emitUpdateState(String status, int progress, String message) {
+              try {
+                JSONObject o = new JSONObject();
+                o.put("status", status);
+                o.put("progress", progress);
+                o.put("message", message);
+                dispatchToJs("window.__endcarOnUpdateState && window.__endcarOnUpdateState(" + JSONObject.quote(o.toString()) + ");");
+              } catch (Exception ignored) {}
+            }
+
             public void cleanup() {
               warpManager.removeListener(warpListener);
               mainHandler.post(() -> {
@@ -1359,6 +1581,27 @@ jobs:
                     () -> (ViewGroup) findViewById(android.R.id.content)
                   );
                   webView.addJavascriptInterface(nativeBridge, "EndcarBridge");
+                }
+                handleUpdateIntent(getIntent());
+              }
+            }
+
+            @Override
+            protected void onNewIntent(Intent intent) {
+              super.onNewIntent(intent);
+              setIntent(intent);
+              handleUpdateIntent(intent);
+            }
+
+            private void handleUpdateIntent(Intent intent) {
+              if (intent != null && intent.getBooleanExtra("open_update", false)) {
+                intent.removeExtra("open_update");
+                if (this.bridge != null && this.bridge.getWebView() != null) {
+                  WebView webView = this.bridge.getWebView();
+                  webView.postDelayed(() ->
+                    webView.evaluateJavascript("window.__endcarOnCarNavigate && window.__endcarOnCarNavigate('#settings-update');", null),
+                    500
+                  );
                 }
               }
             }
@@ -1924,10 +2167,25 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare ENDCAR.apk
+      - name: Prepare ENDCAR.apk & version.json
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk ENDCAR.apk
-          ls -lh ENDCAR.apk
+          VER_NAME="1.5.${RUN_NUMBER}"
+          VER_CODE=$((150 + RUN_NUMBER))
+          PUB_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          cat <<EOF > version.json
+          {
+            "version": "${VER_NAME}",
+            "tagName": "v${VER_NAME}",
+            "versionCode": ${VER_CODE},
+            "publishedAt": "${PUB_AT}",
+            "apkUrl": "https://github.com/numan067/endcar/releases/download/latest/ENDCAR.apk",
+            "notes": "ENDCAR v${VER_NAME} güncellemesi: canlı TV, hız göstergesi, WARP VPN ve uygulama içi otomatik güncelleme desteği."
+          }
+          EOF
+          ls -lh ENDCAR.apk version.json
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -1938,12 +2196,16 @@ jobs:
       - name: Publish ENDCAR.apk to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
+          VER_NAME="1.5.${RUN_NUMBER}"
+          NOTES="ENDCAR v${VER_NAME} — Canlı TV, Hız Göstergesi, 1.1.1.1 WARP VPN ve Android Auto Tam Ekran destekli güncel APK."
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest ENDCAR.apk --clobber
+            gh release upload latest ENDCAR.apk version.json --clobber
+            gh release edit latest --title "ENDCAR v${VER_NAME}" --notes "${NOTES}"
           else
-            gh release create latest ENDCAR.apk \
+            gh release create latest ENDCAR.apk version.json \
               --latest \
-              --title "ENDCAR Android APK" \
-              --notes "ENDCAR ve ENDCAR Tam Ekran destekli premium Android Auto APK."
+              --title "ENDCAR v${VER_NAME}" \
+              --notes "${NOTES}"
           fi

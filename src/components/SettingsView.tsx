@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   ChevronRight,
   Columns2,
   Compass,
+  Download,
   Eye,
   Home,
   LayoutGrid,
@@ -37,10 +38,19 @@ import type {
   WarpVpnStatus,
 } from '../types/endcar';
 import {
+  checkLatestEndcarRelease,
+  ENDCAR_DEFAULT_APK_URL,
+  ENDCAR_RELEASES_HTML_URL,
   fetchCloudflareWarpTrace,
+  getInstalledAppVersion,
   isAndroidApkBridgeAvailable,
+  launchPhonePackageOrUrl,
+  notifyEndcarUpdate,
   requestAllAppPermissions,
+  startInAppApkUpdate,
   type CloudflareTraceInfo,
+  type EndcarReleaseCheckResult,
+  type NativeUpdateState,
 } from '../utils/nativeBridge';
 import { ENDCAR_LOGO_SRC, PWAInstallButton } from './PWAInstallButton';
 
@@ -54,6 +64,7 @@ export type SettingsCategory =
   | 'home'
   | 'youtube'
   | 'system'
+  | 'update'
   | 'repair';
 
 interface SettingsViewProps {
@@ -64,6 +75,7 @@ interface SettingsViewProps {
   warpStatus: WarpVpnStatus;
   customShortcuts: AppShortcut[];
   activeCategory: SettingsCategory;
+  availableUpdate?: EndcarReleaseCheckResult | null;
   onChangeCategory: (cat: SettingsCategory) => void;
   onUpdateSettings: (patch: Partial<EndcarSettings>) => void;
   onToggleWarpVpn: (enable: boolean) => void;
@@ -91,6 +103,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   warpStatus,
   customShortcuts,
   activeCategory,
+  availableUpdate,
   onChangeCategory,
   onUpdateSettings,
   onToggleWarpVpn,
@@ -102,10 +115,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRemoveShortcut,
   onResetAll,
 }) => {
+  const installedVersion = getInstalledAppVersion();
   const [nameDraft, setNameDraft] = useState(profile.driverName);
   const [nameSaved, setNameSaved] = useState(false);
   const [traceInfo, setTraceInfo] = useState<CloudflareTraceInfo | null>(null);
   const [checkingTrace, setCheckingTrace] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<EndcarReleaseCheckResult | null>(availableUpdate ?? null);
+  const [nativeUpdateState, setNativeUpdateState] = useState<NativeUpdateState>({
+    status: 'idle',
+    progress: 0,
+    message: '',
+  });
+
+  useEffect(() => {
+    if (availableUpdate) {
+      setUpdateInfo(availableUpdate);
+    }
+  }, [availableUpdate]);
+
+  useEffect(() => {
+    window.__endcarOnUpdateState = (stateJson: string) => {
+      try {
+        const parsed = JSON.parse(stateJson) as NativeUpdateState;
+        setNativeUpdateState(parsed);
+      } catch {
+        // ignore
+      }
+    };
+    return () => {
+      delete window.__endcarOnUpdateState;
+    };
+  }, []);
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +161,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const info = await fetchCloudflareWarpTrace();
     setTraceInfo(info);
     setCheckingTrace(false);
+  };
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    const res = await checkLatestEndcarRelease();
+    setUpdateInfo(res);
+    if (res.hasUpdate) {
+      notifyEndcarUpdate(
+        `ENDCAR v${res.latestVersion} Güncellemesi`,
+        'Yeni sürüm hazır! Uygulama içinden tek dokunuşla güncelleyebilirsiniz.'
+      );
+    }
+    setCheckingUpdate(false);
+  };
+
+  const handleTriggerInAppUpdate = () => {
+    const apkUrl = updateInfo?.apkUrl || ENDCAR_DEFAULT_APK_URL;
+    const startedNative = startInAppApkUpdate(apkUrl);
+    if (!startedNative) {
+      launchPhonePackageOrUrl(undefined, apkUrl, false, 'ENDCAR Güncelleme');
+    }
   };
 
   const categoryCards: Array<{
@@ -209,6 +271,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         'from-slate-800/60 via-[#171A21] to-[#101319] dark:from-[#262B35]/80 dark:via-[#171A20] dark:to-[#101319]',
       iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
       icon: <MoreHorizontal className="h-5 w-5" />,
+    },
+    {
+      id: 'update',
+      title: 'Güncelleme ve Sürüm',
+      subtitle: 'ENDCAR güncellemelerini kontrol et ve APK indir',
+      gradientClass:
+        'from-cyan-950/60 via-[#142128] to-[#101319] dark:from-[#163B48]/85 dark:via-[#142128] dark:to-[#101319]',
+      iconBgClass: 'bg-cyan-600/35 text-cyan-300 border-cyan-500/40',
+      icon: <Zap className="h-5 w-5" />,
     },
     {
       id: 'repair',
@@ -882,6 +953,124 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>Varsayılan Ayarlara Dön</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Category: Güncelleme ve Sürüm */}
+      {activeCategory === 'update' && (
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-gradient-to-r from-cyan-500/12 via-blue-500/8 to-transparent p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-600/25">
+                <Download className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  ENDCAR Güncelleme Merkezi
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Yüklü Sürüm: v{installedVersion.versionName}
+                  {updateInfo?.hasUpdate ? ` · Yeni: v${updateInfo.latestVersion}` : ''}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCheckUpdate()}
+              disabled={checkingUpdate || nativeUpdateState.status === 'downloading'}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700 disabled:opacity-60"
+            >
+              <span>{checkingUpdate ? 'Kontrol Ediliyor...' : 'Güncellemeleri Kontrol Et'}</span>
+            </button>
+          </div>
+
+          {nativeUpdateState.status !== 'idle' && (
+            <div className="space-y-2 rounded-xl border border-blue-500/30 bg-blue-500/10 p-3.5 text-xs">
+              <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
+                <span>{nativeUpdateState.message}</span>
+                {nativeUpdateState.status === 'downloading' && (
+                  <span className="font-mono-tabular text-blue-500">%{nativeUpdateState.progress}</span>
+                )}
+              </div>
+              {nativeUpdateState.status === 'downloading' && (
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-200"
+                    style={{ width: `${Math.max(5, nativeUpdateState.progress)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {updateInfo && (
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-[#090C12]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  {updateInfo.hasUpdate
+                    ? `Yeni Sürüm Hazır: v${updateInfo.latestVersion}`
+                    : updateInfo.repoPrivateOrUnavailable
+                      ? 'GitHub Bağlantı Durumu'
+                      : `Güncel Sürümdesiniz (v${updateInfo.latestVersion})`}
+                </p>
+                {updateInfo.publishedAt && (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {new Date(updateInfo.publishedAt).toLocaleDateString('tr-TR')}
+                  </span>
+                )}
+              </div>
+              <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                {updateInfo.notes}
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={nativeUpdateState.status === 'downloading'}
+                  onClick={handleTriggerInAppUpdate}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>
+                    {nativeUpdateState.status === 'downloading'
+                      ? `İndiriliyor (%${nativeUpdateState.progress})`
+                      : 'Şimdi Güncelle (Uygulamadan Kur)'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    launchPhonePackageOrUrl(
+                      undefined,
+                      updateInfo.htmlUrl || ENDCAR_RELEASES_HTML_URL,
+                      false,
+                      'GitHub Releases'
+                    )
+                  }
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/6 dark:text-slate-200"
+                >
+                  <span>Sürüm Sayfası</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!updateInfo && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={nativeUpdateState.status === 'downloading'}
+                onClick={handleTriggerInAppUpdate}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Download className="h-4 w-4" />
+                <span>Son Sürümü İndir ve Güncelle</span>
+              </button>
+            </div>
+          )}
+
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Yeni bir sürüm yayınlandığında ENDCAR otomatik bildirim gönderir ve bu ekrandan doğrudan uygulama içinden güncellenir.
+          </p>
         </div>
       )}
 
