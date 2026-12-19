@@ -2161,11 +2161,63 @@ jobs:
           }
           EOF
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: endcar-gradle-v1-${{ hashFiles('package.json') }}
+          restore-keys: |
+            endcar-gradle-v1-
+
+      - name: Configure Google Maven Central mirror (avoid 429 rate limits)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                      google()
+                      mavenCentral()
+                  }
+              }
+              repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+          python3 - <<'PYEOF'
+          import os
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n        '
+          for path in ("android/build.gradle", "android/settings.gradle"):
+              if os.path.exists(path):
+                  with open(path, "r", encoding="utf-8") as f:
+                      txt = f.read()
+                  if "maven-central.storage-download.googleapis.com" not in txt:
+                      txt = txt.replace("mavenCentral()", mirror + "mavenCentral()")
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(txt)
+          PYEOF
+
       - name: Build Android APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          for attempt in 1 2 3; do
+            echo "=== Gradle assembleDebug attempt $attempt/3 ==="
+            if ./gradlew assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle failed (likely transient Maven 429); retrying in 20s..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Prepare ENDCAR.apk & version.json
         env:
