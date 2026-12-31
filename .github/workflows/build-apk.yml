@@ -35,10 +35,19 @@ jobs:
             echo "::error::ENDCAR_DEBUG_KEYSTORE_B64 secret is missing! Refusing to generate a random keystore."
             exit 1
           fi
-          mkdir -p ~/.android
-          printf '%s' "${ENDCAR_DEBUG_KEYSTORE_B64}" | base64 -d > ~/.android/debug.keystore
-          test -s ~/.android/debug.keystore
-          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | head -n 5
+          KS_PATH="${RUNNER_TEMP}/endcar-signing.keystore"
+          printf '%s' "${ENDCAR_DEBUG_KEYSTORE_B64}" | base64 -d > "${KS_PATH}"
+          test -s "${KS_PATH}"
+          mkdir -p "${HOME}/.android"
+          cp "${KS_PATH}" "${HOME}/.android/debug.keystore"
+          EXPECTED_SHA256="$(keytool -list -v -keystore "${KS_PATH}" -storepass android -alias androiddebugkey | awk -F'SHA256: ' '/SHA256:/{print $2; exit}' | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "${EXPECTED_SHA256}" ]; then
+            echo "::error::Could not extract SHA256 fingerprint from ENDCAR_DEBUG_KEYSTORE_B64!"
+            exit 1
+          fi
+          echo "ENDCAR_KEYSTORE_PATH=${KS_PATH}" >> "${GITHUB_ENV}"
+          echo "EXPECTED_APK_SHA256=${EXPECTED_SHA256}" >> "${GITHUB_ENV}"
+          echo "Permanent keystore restored. Expected SHA-256: ${EXPECTED_SHA256}"
 
       - name: Install web dependencies & build dist
         env:
@@ -95,6 +104,26 @@ jobs:
 
           if "androidx.car.app:app" not in g:
               g = g.replace("dependencies {", deps, 1)
+
+          signing_block = '''android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("ENDCAR_KEYSTORE_PATH"))
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }'''
+          if "ENDCAR_KEYSTORE_PATH" not in g:
+              g = g.replace("android {", signing_block, 1)
+
+          if "signingConfig signingConfigs.debug" not in g:
+              g = re.sub(
+                  r'(buildTypes\s*\{)',
+                  r'\1\n        debug {\n            signingConfig signingConfigs.debug\n        }',
+                  g,
+                  count=1
+              )
 
           with open("android/app/build.gradle", "w", encoding="utf-8") as f:
               f.write(g)
@@ -2317,6 +2346,19 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk ENDCAR.apk
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "${APKSIGNER}" ]; then
+            echo "::error::apksigner not found!"
+            exit 1
+          fi
+          ACTUAL_SHA256="$("${APKSIGNER}" verify --print-certs ENDCAR.apk | awk -F'digest: ' '/SHA-256 digest:/{print $2; exit}' | tr -d ': ' | tr '[:upper:]' '[:lower:]')"
+          echo "APK SHA-256:      ${ACTUAL_SHA256}"
+          echo "Expected SHA-256: ${EXPECTED_APK_SHA256}"
+          if [ -z "${ACTUAL_SHA256}" ] || [ "${ACTUAL_SHA256}" != "${EXPECTED_APK_SHA256}" ]; then
+            echo "::error::APK signature mismatch! Expected ${EXPECTED_APK_SHA256} but got ${ACTUAL_SHA256}"
+            exit 1
+          fi
+          echo "✓ APK signature verified against permanent secret keystore!"
           VER_NAME="1.5.${RUN_NUMBER}"
           VER_CODE=$((150 + RUN_NUMBER))
           PUB_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
