@@ -27,21 +27,18 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Cache Android Debug Keystore (consistent updates)
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: endcar-debug-keystore-v1
-
-      - name: Ensure persistent debug keystore exists
+      - name: Restore permanent signing keystore from GitHub Secret
+        env:
+          ENDCAR_DEBUG_KEYSTORE_B64: ${{ secrets.ENDCAR_DEBUG_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=ENDCAR,O=ENDCAR,C=TR"
+          if [ -z "${ENDCAR_DEBUG_KEYSTORE_B64}" ]; then
+            echo "::error::ENDCAR_DEBUG_KEYSTORE_B64 secret is missing! Refusing to generate a random keystore."
+            exit 1
           fi
+          mkdir -p ~/.android
+          printf '%s' "${ENDCAR_DEBUG_KEYSTORE_B64}" | base64 -d > ~/.android/debug.keystore
+          test -s ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | head -n 5
 
       - name: Install web dependencies & build dist
         env:
@@ -2252,12 +2249,24 @@ jobs:
         run: |
           VER_NAME="1.5.${RUN_NUMBER}"
           NOTES="ENDCAR v${VER_NAME} — Canlı TV, Hız Göstergesi, 1.1.1.1 WARP VPN ve Android Auto Tam Ekran destekli güncel APK."
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest ENDCAR.apk version.json --clobber
-            gh release edit latest --title "ENDCAR v${VER_NAME}" --notes "${NOTES}"
-          else
-            gh release create latest ENDCAR.apk version.json \
-              --latest \
-              --title "ENDCAR v${VER_NAME}" \
-              --notes "${NOTES}"
-          fi
+          for attempt in 1 2 3; do
+            echo "=== Publish release attempt $attempt/3 ==="
+            if gh release view latest >/dev/null 2>&1; then
+              if gh release upload latest ENDCAR.apk version.json --clobber && \
+                 gh release edit latest --title "ENDCAR v${VER_NAME}" --notes "${NOTES}"; then
+                exit 0
+              fi
+            else
+              if gh release create latest ENDCAR.apk version.json \
+                --latest \
+                --title "ENDCAR v${VER_NAME}" \
+                --notes "${NOTES}"; then
+                exit 0
+              fi
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Transient GitHub API error; retrying in 10s..."
+              sleep 10
+            fi
+          done
+          exit 1
