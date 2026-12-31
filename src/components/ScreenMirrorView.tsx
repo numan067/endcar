@@ -88,14 +88,14 @@ export const ScreenMirrorView: React.FC = () => {
 
   return (
     <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
+      <div className="endcar-panel rounded-[26px] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600/15 text-blue-500">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-400/25 bg-sky-500/12 text-sky-500 dark:text-sky-300">
               <Cast className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Ekran Yansıtma
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -111,7 +111,7 @@ export const ScreenMirrorView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleStartNativeCast}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white shadow-[0_6px_18px_-6px_rgba(14,165,233,0.7)] hover:bg-sky-500"
               >
                 <Wifi className="h-4 w-4" />
                 <span>Kablosuz Ekran / Smart View Aç</span>
@@ -122,7 +122,7 @@ export const ScreenMirrorView: React.FC = () => {
               <button
                 type="button"
                 onClick={isApk ? handleStartNativeCast : handleStartBrowserMirror}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-[0_6px_18px_-6px_rgba(16,185,129,0.65)] hover:bg-emerald-500"
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span>{isApk ? 'Yansıtmayı Başlat' : 'Ekran Yansıtmayı Başlat'}</span>
@@ -131,7 +131,7 @@ export const ScreenMirrorView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleStopBrowserMirror}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-red-600 px-4 text-xs font-bold text-white hover:bg-red-700"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-500"
               >
                 <Square className="h-4 w-4 fill-current" />
                 <span>Yansıtmayı Durdur</span>
@@ -141,7 +141,7 @@ export const ScreenMirrorView: React.FC = () => {
         </div>
 
         {statusMessage && (
-          <p className="mt-4 rounded-xl border border-blue-500/25 bg-blue-500/10 px-3.5 py-2.5 text-xs font-medium text-blue-600 dark:text-blue-300">
+          <p className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/12 px-4 py-2.5 text-xs font-semibold text-sky-600 dark:text-sky-300">
             {statusMessage}
           </p>
         )}
@@ -153,7 +153,7 @@ export const ScreenMirrorView: React.FC = () => {
         className={
           isFullscreen
             ? 'fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-black'
-            : 'relative overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10'
+            : 'relative overflow-hidden rounded-[26px] border border-white/[0.09] bg-[radial-gradient(ellipse_at_50%_0%,#101929_0%,#06090F_65%,#04060A_100%)] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.85)]'
         }
       >
         {isMirroring ? (
@@ -167,7 +167,7 @@ export const ScreenMirrorView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsFullscreen((f) => !f)}
-              className="absolute right-3 top-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-black/70 px-3 text-xs font-semibold text-white backdrop-blur-md"
+              className="absolute right-3 top-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-black/70 px-3 text-xs font-semibold text-white backdrop-blur-xl"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               <span>{isFullscreen ? 'Küçült' : 'Tam Ekran'}</span>
@@ -175,29 +175,34 @@ export const ScreenMirrorView: React.FC = () => {
           </>
         ) : (
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-            <MonitorSmartphone className="h-12 w-12 text-blue-500" />
-            <h2 className="mt-3 text-base font-bold text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-400/25 bg-sky-500/12 text-sky-400 shadow-[0_0_40px_-10px_rgba(56,189,248,0.45)]">
+              <MonitorSmartphone className="h-8 w-8" />
+            </div>
+            <h2 className="font-display mt-4 text-lg font-bold text-white">
               Araç Ekranı &amp; Kablosuz Yansıtma Hazır
             </h2>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
               Android Auto bağlandığında ENDCAR kokpitindeki tüm kartlar, Web tarayıcı, Canlı TV, Hız Göstergesi ve Web kısayollarınız doğrudan araç ekranında tam ekran çalışır.
             </p>
-            <div className="mt-5 grid w-full max-w-xl gap-2.5 text-left sm:grid-cols-3">
-              <div className="rounded-xl border border-white/10 bg-[#111620] p-3">
-                <p className="text-xs font-bold text-white">1. Android Auto</p>
-                <p className="mt-1 text-[11px] text-slate-400">
+            <div className="mt-6 grid w-full max-w-2xl gap-3 text-left sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                <p className="text-[11px] font-bold text-sky-300">01</p>
+                <p className="font-display mt-1 text-sm font-bold text-white">Android Auto</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                   USB veya kablosuz Android Auto ile araç ekranında ENDCAR&apos;ı seçin.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#111620] p-3">
-                <p className="text-xs font-bold text-white">2. Smart View / Cast</p>
-                <p className="mt-1 text-[11px] text-slate-400">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                <p className="text-[11px] font-bold text-amber-300">02</p>
+                <p className="font-display mt-1 text-sm font-bold text-white">Smart View / Cast</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                   Miracast veya Wi-Fi Display destekli ekranlara doğrudan yansıtın.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#111620] p-3">
-                <p className="text-xs font-bold text-white">3. ENDCAR Tam Ekran</p>
-                <p className="mt-1 text-[11px] text-slate-400">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                <p className="text-[11px] font-bold text-emerald-300">03</p>
+                <p className="font-display mt-1 text-sm font-bold text-white">ENDCAR Tam Ekran</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                   Tüm uygulama ve web sayfaları ENDCAR içinde tam ekran açılır.
                 </p>
               </div>

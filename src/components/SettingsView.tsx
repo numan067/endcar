@@ -188,7 +188,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     id: Exclude<SettingsCategory, 'root'>;
     title: string;
     subtitle: string;
-    gradientClass: string;
     iconBgClass: string;
     icon: React.ReactNode;
   }> = [
@@ -202,106 +201,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ? 'WARP bağlantısı kuruluyor...'
             : 'WARP VPN açık'
         : 'Cloudflare WARP altyapısı ile güvenli tünel (Kapalı)',
-      gradientClass:
-        'from-orange-950/60 via-[#221614] to-[#101319] dark:from-[#472116]/85 dark:via-[#211513] dark:to-[#101319]',
       iconBgClass: settings.warpVpnEnabled
-        ? 'bg-emerald-600/35 text-emerald-300 border-emerald-500/40'
-        : 'bg-orange-600/30 text-orange-300 border-orange-500/35',
+        ? 'border-emerald-400/35 bg-emerald-500/14 text-emerald-500 dark:text-emerald-300'
+        : 'border-amber-400/30 bg-amber-500/12 text-amber-600 dark:text-amber-300',
       icon: <Shield className="h-5 w-5" />,
     },
     {
       id: 'appearance',
       title: 'Görünüm',
       subtitle: 'Tema, ölçeklendirme, ekran modu ve gece parlaklığı',
-      gradientClass:
-        'from-blue-950/55 via-[#141A24] to-[#101319] dark:from-[#1A293F]/80 dark:via-[#141A25] dark:to-[#101319]',
-      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
+      iconBgClass: 'border-sky-400/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
       icon: <Settings className="h-5 w-5" />,
     },
     {
       id: 'maps',
       title: 'Harita ve Park',
       subtitle: 'Google Haritalar / Yandex Haritalar ve park konumu',
-      gradientClass:
-        'from-emerald-950/55 via-[#131E1B] to-[#101319] dark:from-[#16392E]/80 dark:via-[#131E1A] dark:to-[#101319]',
-      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      iconBgClass: 'border-emerald-400/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
       icon: <MapPin className="h-5 w-5" />,
     },
     {
       id: 'assistant',
       title: 'Asistan',
       subtitle: 'Endam sesli asistan, sürekli dinleme ve karşılama',
-      gradientClass:
-        'from-amber-950/50 via-[#1E1714] to-[#101319] dark:from-[#3D2518]/80 dark:via-[#1E1713] dark:to-[#101319]',
-      iconBgClass: 'bg-amber-600/30 text-amber-300 border-amber-500/30',
+      iconBgClass: 'border-amber-400/35 bg-amber-500/14 text-amber-600 dark:text-amber-300',
       icon: <Mic className="h-5 w-5" />,
     },
     {
       id: 'audio',
       title: 'Ses ve video',
       subtitle: '5-bant ekolayzer, ses profilleri ve tam ekran video',
-      gradientClass:
-        'from-indigo-950/55 via-[#181726] to-[#101319] dark:from-[#2A2648]/80 dark:via-[#191726] dark:to-[#101319]',
-      iconBgClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/30',
+      iconBgClass: 'border-sky-400/25 bg-sky-500/10 text-sky-600 dark:text-sky-300',
       icon: <Sliders className="h-5 w-5" />,
     },
     {
       id: 'home',
       title: 'Ana ekran',
       subtitle: 'Telefondan uygulama ekle, kısayollar ve kokpit düzeni',
-      gradientClass:
-        'from-yellow-950/45 via-[#1D1B14] to-[#101319] dark:from-[#3B3318]/80 dark:via-[#1D1A13] dark:to-[#101319]',
-      iconBgClass: 'bg-amber-500/25 text-amber-300 border-amber-500/30',
+      iconBgClass: 'border-amber-400/25 bg-amber-500/10 text-amber-600 dark:text-amber-300',
       icon: <Home className="h-5 w-5" />,
     },
     {
       id: 'youtube',
       title: 'YouTube',
       subtitle: 'Reklam engelleyici ve tam ekran açılış ayarları',
-      gradientClass:
-        'from-rose-950/55 via-[#201417] to-[#101319] dark:from-[#43191E]/80 dark:via-[#1F1417] dark:to-[#101319]',
-      iconBgClass: 'bg-red-600/30 text-red-400 border-red-500/30',
+      iconBgClass: 'border-rose-400/30 bg-rose-500/12 text-rose-500 dark:text-rose-400',
       icon: <Youtube className="h-5 w-5" />,
     },
     {
       id: 'system',
       title: 'Sistem',
       subtitle: 'Ekran kilidi, PWA kurulum ve sıfırlama',
-      gradientClass:
-        'from-slate-800/60 via-[#171A21] to-[#101319] dark:from-[#262B35]/80 dark:via-[#171A20] dark:to-[#101319]',
-      iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
+      iconBgClass: 'border-slate-300/60 bg-slate-200/70 text-slate-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200',
       icon: <MoreHorizontal className="h-5 w-5" />,
     },
     {
       id: 'update',
       title: 'Güncelleme ve Sürüm',
       subtitle: 'ENDCAR güncellemelerini kontrol et ve APK indir',
-      gradientClass:
-        'from-cyan-950/60 via-[#142128] to-[#101319] dark:from-[#163B48]/85 dark:via-[#142128] dark:to-[#101319]',
-      iconBgClass: 'bg-cyan-600/35 text-cyan-300 border-cyan-500/40',
+      iconBgClass: 'border-sky-400/35 bg-sky-500/14 text-sky-600 dark:text-sky-300',
       icon: <Zap className="h-5 w-5" />,
     },
     {
       id: 'repair',
       title: 'Onarma ekranı',
       subtitle: 'Uygulama araçta görünmüyor ya da kurulum sorunluysa',
-      gradientClass:
-        'from-green-950/50 via-[#131D16] to-[#101319] dark:from-[#1A3923]/80 dark:via-[#131D16] dark:to-[#101319]',
-      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
+      iconBgClass: 'border-emerald-400/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300',
       icon: <Wrench className="h-5 w-5" />,
     },
   ];
 
-  // Root Category List matching Screenshot 2
+  // Root Category List — Refined Obsidian Glass Instrument Grid
   if (activeCategory === 'root') {
     return (
-      <div className="flex w-full max-w-full flex-col gap-2.5 overflow-x-hidden">
+      <div className="grid w-full max-w-full gap-2.5 overflow-x-hidden md:grid-cols-2">
         {categoryCards.map((cat) => (
           <button
             key={cat.id}
             type="button"
             onClick={() => onChangeCategory(cat.id)}
-            className={`group flex min-h-[76px] w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-gradient-to-r px-4 py-3 text-left transition-transform active:scale-[0.99] dark:border-white/10 ${cat.gradientClass}`}
+            className="endcar-tile group flex min-h-[82px] w-full min-w-0 items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left"
           >
             <div className="flex min-w-0 flex-1 items-center gap-3.5">
               <div
@@ -310,15 +289,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {cat.icon}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-bold tracking-tight text-white">
+                <p className="font-display truncate text-base font-bold tracking-tight text-slate-900 dark:text-white">
                   {cat.title}
                 </p>
-                <p className="mt-0.5 line-clamp-2 text-xs text-slate-300/85">
+                <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
                   {cat.subtitle}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-amber-400/80 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-500 dark:text-slate-500 dark:group-hover:text-sky-300" />
           </button>
         ))}
       </div>
@@ -330,17 +309,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
       {/* Sub-page Header */}
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-[#111620]">
+      <div className="endcar-panel flex items-center gap-3 rounded-2xl px-3.5 py-3">
         <button
           type="button"
           onClick={() => onChangeCategory('root')}
           aria-label="Ayarlar listesine dön"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/6 dark:text-white"
+          className="endcar-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:border-sky-400/40 dark:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display truncate text-base font-bold text-slate-900 dark:text-white">
             {activeMeta?.title}
           </h2>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -351,7 +330,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 0: 1.1.1.1 + WARP VPN */}
       {activeCategory === 'vpn' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-orange-500/25 bg-gradient-to-r from-orange-500/12 via-rose-500/8 to-transparent p-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-600 font-mono-tabular text-lg font-black text-white shadow-md shadow-orange-600/25">
@@ -391,25 +370,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-[#06080D]">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Altyapı &amp; Protokol</p>
               <p className="mt-1 font-semibold text-slate-900 dark:text-white">
                 Cloudflare WARP WireGuard
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-[#06080D]">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Sunucu / DNS</p>
               <p className="mt-1 font-mono-tabular font-semibold text-slate-900 dark:text-white">
                 {warpStatus.endpoint || '1.1.1.1 · 2408'}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-[#06080D]">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Tünel IP Adresi</p>
               <p className="mt-1 font-mono-tabular font-semibold text-slate-900 dark:text-white">
                 {warpStatus.ip || (traceInfo?.ip ?? '—')}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#090C12]">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-[#06080D]">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">WARP Durumu</p>
               <p
                 className={`mt-1 font-semibold ${
@@ -435,7 +414,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3 dark:border-white/8">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3 dark:border-white/[0.08]">
             <p className="min-w-0 flex-1 text-[11px] text-slate-500 dark:text-slate-400">
               {isAndroidApkBridgeAvailable()
                 ? 'Android cihazda tüm trafik WireGuard (1.1.1.1 WARP) tüneli üzerinden yönlendirilir. İlk açılışta sistem VPN izni ister.'
@@ -445,7 +424,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               onClick={() => void handleTestWarpTrace()}
               disabled={checkingTrace}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>{checkingTrace ? 'Kontrol ediliyor...' : 'Bağlantıyı Doğrula'}</span>
@@ -456,18 +435,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 1: Görünüm */}
       {activeCategory === 'appearance' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">Kokpit Teması</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Gece sürüşü veya gündüz görünümü</p>
             </div>
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#06080D]">
               <button
                 type="button"
                 onClick={() => onUpdateSettings({ theme: 'dark' })}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
-                  settings.theme === 'dark' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                  settings.theme === 'dark' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 <Moon className="h-3.5 w-3.5" />
@@ -486,10 +465,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold">Ekran Ölçeklendirme</p>
-              <span className="font-mono-tabular text-xs font-semibold text-blue-500">
+              <span className="font-mono-tabular text-xs font-semibold text-sky-500">
                 %{Math.round(settings.uiScale * 100)}
               </span>
             </div>
@@ -501,7 +480,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => onUpdateSettings({ uiScale: s.value })}
                   className={`min-h-[40px] rounded-xl text-xs font-semibold ${
                     settings.uiScale === s.value
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-sky-600 text-white'
                       : 'bg-slate-100 text-slate-700 dark:bg-white/6 dark:text-slate-300'
                   }`}
                 >
@@ -511,12 +490,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div>
               <p className="text-sm font-semibold">Liste Düzeni</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Geniş veya bölünmüş görünüm</p>
             </div>
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#06080D]">
               {(
                 [
                   { id: 'full', label: 'Geniş', icon: Maximize2 },
@@ -528,7 +507,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   onClick={() => onUpdateSettings({ screenMode: id })}
                   className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
-                    settings.screenMode === id ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'
+                    settings.screenMode === id ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -538,10 +517,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Eye className="h-4 w-4 text-blue-500" />
+                <Eye className="h-4 w-4 text-sky-500" />
                 <p className="text-sm font-semibold">Gece Ekran Karartıcı</p>
               </div>
               <span className="font-mono-tabular text-xs font-semibold">
@@ -564,7 +543,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 2: Harita ve Park */}
       {activeCategory === 'maps' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <p className="text-sm font-semibold">Tercih Edilen Harita Uygulaması</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             &ldquo;Arabam Nerede&rdquo; ve yol tarifi işlemlerinde kullanılacak harita uygulaması
@@ -575,8 +554,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() => onUpdateSettings({ preferredMapApp: 'google' })}
               className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold transition-colors ${
                 settings.preferredMapApp === 'google'
-                  ? 'border-blue-500 bg-blue-600/15 text-blue-500'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200'
+                  ? 'border-sky-400 bg-sky-600/15 text-sky-500'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/[0.08] dark:bg-[#06080D] dark:text-slate-200'
               }`}
             >
               <Navigation className="h-4 w-4" />
@@ -588,7 +567,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className={`flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold transition-colors ${
                 settings.preferredMapApp === 'yandex'
                   ? 'border-red-500 bg-red-600/15 text-red-500'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-white/[0.08] dark:bg-[#06080D] dark:text-slate-200'
               }`}
             >
               <Compass className="h-4 w-4" />
@@ -600,25 +579,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 3: Asistan (Endam) */}
       {activeCategory === 'assistant' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <form onSubmit={handleSaveName} className="flex gap-2">
             <input
               type="text"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               placeholder="Sürücü adınız (Örn: Numan)"
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
             />
             <button
               type="submit"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500"
             >
               {nameSaved ? <Check className="h-4 w-4" /> : null}
               <span>{nameSaved ? 'Kaydedildi' : 'Kaydet'}</span>
             </button>
           </form>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="min-w-0">
               <p className="text-sm font-semibold">Endam Sürekli Açık</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -631,7 +610,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               aria-checked={profile.voiceAlwaysOn}
               onClick={() => onUpdateProfile({ voiceAlwaysOn: !profile.voiceAlwaysOn })}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                profile.voiceAlwaysOn ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+                profile.voiceAlwaysOn ? 'bg-sky-600' : 'bg-slate-300 dark:bg-white/15'
               }`}
             >
               <span
@@ -642,7 +621,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="min-w-0">
               <p className="text-sm font-semibold">Açılış Karşılama Anonsu</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -652,9 +631,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onSpeakWelcome}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/6 dark:text-slate-200"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 dark:border-white/[0.08] dark:bg-white/6 dark:text-slate-200"
             >
-              <Volume2 className="h-3.5 w-3.5 text-blue-500" />
+              <Volume2 className="h-3.5 w-3.5 text-sky-500" />
               <span>Dinle</span>
             </button>
           </div>
@@ -663,13 +642,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 4: Ses ve Video (5-Bant Equalizer) */}
       {activeCategory === 'audio' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">5-Bant Ses Ekolayzeri</p>
             <button
               type="button"
               onClick={() => onApplyPreset([0, 0, 0, 0, 0])}
-              className="text-xs font-semibold text-blue-500"
+              className="text-xs font-semibold text-sky-500"
             >
               Sıfırla
             </button>
@@ -685,7 +664,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => onApplyPreset(preset.gains)}
                   className={`min-h-[40px] rounded-xl px-2.5 text-xs font-semibold ${
                     isCurrent
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-sky-600 text-white'
                       : 'bg-slate-100 text-slate-700 dark:bg-white/6 dark:text-slate-200'
                   }`}
                 >
@@ -703,7 +682,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div key={band.frequency} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-mono-tabular font-semibold">{band.label}</span>
-                    <span className="font-mono-tabular font-semibold text-blue-500">
+                    <span className="font-mono-tabular font-semibold text-sky-500">
                       {val > 0 ? `+${val}` : val} dB
                     </span>
                   </div>
@@ -729,7 +708,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 5: Ana Ekran & Telefondan Uygulama Ekle */}
       {activeCategory === 'home' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">Telefondan Uygulama Ekle</p>
@@ -740,14 +719,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onOpenPhoneAppPicker}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500"
             >
               <Smartphone className="h-4 w-4" />
               <span>Uygulama Seç / Ekle</span>
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="min-w-0">
               <p className="text-sm font-semibold">Uygulamaları ENDCAR İçinde Aç</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -760,7 +739,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               aria-checked={settings.openAppsInEndcar}
               onClick={() => onUpdateSettings({ openAppsInEndcar: !settings.openAppsInEndcar })}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                settings.openAppsInEndcar ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+                settings.openAppsInEndcar ? 'bg-sky-600' : 'bg-slate-300 dark:bg-white/15'
               }`}
             >
               <span
@@ -771,7 +750,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="min-w-0">
               <p className="text-sm font-semibold">Web Sitelerini Ekrana Sığdır</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -795,7 +774,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="border-t border-slate-100 pt-3 dark:border-white/8">
+          <div className="border-t border-slate-100 pt-3 dark:border-white/[0.08]">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Kokpite Eklenen Uygulamalar ({customShortcuts.length})
             </p>
@@ -808,10 +787,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {customShortcuts.map((sc) => (
                   <div
                     key={sc.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-white/8 dark:bg-[#090C12]"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-white/[0.08] dark:bg-[#06080D]"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <LayoutGrid className="h-4 w-4 shrink-0 text-blue-500" />
+                      <LayoutGrid className="h-4 w-4 shrink-0 text-sky-500" />
                       <span className="truncate text-sm font-semibold">{sc.name}</span>
                     </div>
                     <button
@@ -832,7 +811,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 6: YouTube */}
       {activeCategory === 'youtube' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
@@ -860,9 +839,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="flex items-start gap-2.5">
-              <Maximize2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+              <Maximize2 className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
               <div>
                 <p className="text-sm font-semibold">Otomatik Tam Ekran Video</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -876,7 +855,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               aria-checked={settings.autoFullscreenVideo}
               onClick={() => onUpdateSettings({ autoFullscreenVideo: !settings.autoFullscreenVideo })}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                settings.autoFullscreenVideo ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+                settings.autoFullscreenVideo ? 'bg-sky-600' : 'bg-slate-300 dark:bg-white/15'
               }`}
             >
               <span
@@ -891,10 +870,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 7: Sistem */}
       {activeCategory === 'system' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <Zap className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+              <Zap className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
               <div>
                 <p className="text-sm font-semibold">Ekranı Açık Tut</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -908,7 +887,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               aria-checked={settings.keepScreenAwake}
               onClick={() => onUpdateSettings({ keepScreenAwake: !settings.keepScreenAwake })}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                settings.keepScreenAwake ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+                settings.keepScreenAwake ? 'bg-sky-600' : 'bg-slate-300 dark:bg-white/15'
               }`}
             >
               <span
@@ -919,7 +898,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <div className="flex items-center gap-3">
               <img
                 src={ENDCAR_LOGO_SRC}
@@ -935,11 +914,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <PWAInstallButton />
           </div>
 
-          <div className="flex flex-wrap gap-2.5 border-t border-slate-100 pt-4 dark:border-white/8">
+          <div className="flex flex-wrap gap-2.5 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => void requestAllAppPermissions()}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Tüm İzinleri İste (Mikrofon · Konum · Bildirim)</span>
@@ -947,7 +926,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={onResetAll}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/6"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/[0.08] dark:text-slate-300 dark:hover:bg-white/6"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Varsayılan Ayarlara Dön</span>
@@ -958,7 +937,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category: Güncelleme ve Sürüm */}
       {activeCategory === 'update' && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-gradient-to-r from-cyan-500/12 via-blue-500/8 to-transparent p-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-600/25">
@@ -985,11 +964,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {nativeUpdateState.status !== 'idle' && (
-            <div className="space-y-2 rounded-xl border border-blue-500/30 bg-blue-500/10 p-3.5 text-xs">
+            <div className="space-y-2 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3.5 text-xs">
               <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
                 <span>{nativeUpdateState.message}</span>
                 {nativeUpdateState.status === 'downloading' && (
-                  <span className="font-mono-tabular text-blue-500">%{nativeUpdateState.progress}</span>
+                  <span className="font-mono-tabular text-sky-500">%{nativeUpdateState.progress}</span>
                 )}
               </div>
               {nativeUpdateState.status === 'downloading' && (
@@ -1004,7 +983,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
 
           {updateInfo && (
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-[#090C12]">
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/[0.08] dark:bg-[#06080D]">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-bold text-slate-900 dark:text-white">
                   {updateInfo.hasUpdate
@@ -1046,7 +1025,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       'GitHub Releases'
                     )
                   }
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/6 dark:text-slate-200"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/[0.08] dark:bg-white/6 dark:text-slate-200"
                 >
                   <span>Sürüm Sayfası</span>
                 </button>
@@ -1076,7 +1055,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Category 8: Onarma ekranı */}
       {activeCategory === 'repair' && (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-[#111620] dark:text-slate-300">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-[#0B0F17]/90 dark:text-slate-300">
           <p className="text-sm font-bold text-slate-900 dark:text-white">
             Android Auto Başlatıcı Kurulumu
           </p>

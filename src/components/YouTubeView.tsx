@@ -298,7 +298,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                   el.requestFullscreen?.().catch(() => {});
                 }
               }}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500"
             >
               {isNativeFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               <span>{isNativeFullscreen ? 'Küçült' : 'Tam Ekran'}</span>
@@ -323,18 +323,20 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
   return (
     <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
       {/* Clean Empty YouTube Home Card — NO Pre-listed Default Video Feed */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
+      <div className="endcar-panel rounded-[26px] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
             <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-                isMusicMode ? 'bg-rose-600 text-white' : 'bg-red-600 text-white'
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-lg ${
+                isMusicMode
+                  ? 'border-rose-400/35 bg-rose-600 text-white shadow-rose-600/30'
+                  : 'border-red-400/35 bg-red-600 text-white shadow-red-600/30'
               }`}
             >
               {isMusicMode ? <Music2 className="h-6 w-6" /> : <Youtube className="h-6 w-6" />}
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              <h1 className="font-display truncate text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {isMusicMode ? 'YT Müzik' : 'YouTube'}
               </h1>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -346,8 +348,10 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
           <button
             type="button"
             onClick={openRealYouTubeHome}
-            className={`inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-2xl px-5 text-sm font-semibold text-white transition-colors active:scale-[0.98] ${
-              isMusicMode ? 'bg-rose-600 hover:bg-rose-700' : 'bg-red-600 hover:bg-red-700'
+            className={`inline-flex min-h-[46px] shrink-0 items-center gap-2 rounded-2xl px-5 text-sm font-bold text-white shadow-lg transition-all active:scale-[0.98] ${
+              isMusicMode
+                ? 'bg-rose-600 shadow-rose-600/25 hover:bg-rose-500'
+                : 'bg-red-600 shadow-red-600/25 hover:bg-red-500'
             }`}
           >
             <ExternalLink className="h-4 w-4" />
@@ -356,10 +360,10 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
         </div>
 
         {/* Search or Paste Direct Link */}
-        <form onSubmit={handleSearchOrUrl} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={handleSearchOrUrl} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
           <div className="relative min-w-0 flex-1">
             {queryInput.includes('http') || queryInput.includes('youtu') ? (
-              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500" />
+              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-400" />
             ) : (
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             )}
@@ -375,27 +379,27 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                   ? 'YT Müzik’te ara veya bağlantı yapıştır...'
                   : 'YouTube’da ara veya video bağlantısı yapıştır...'
               }
-              className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-red-500 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-100"
+              className="endcar-input min-h-[48px] w-full rounded-xl pl-10 pr-4 text-sm text-slate-900 outline-none dark:text-slate-100"
             />
           </div>
           <button
             type="submit"
             disabled={searching}
-            className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-600 px-6 text-sm font-bold text-white shadow-[0_6px_18px_-6px_rgba(14,165,233,0.7)] transition-colors hover:bg-sky-500"
           >
             <Play className="h-4 w-4 fill-current" />
             <span>{searching ? 'Aranıyor...' : 'Git'}</span>
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/8">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3.5 dark:border-white/[0.08]">
           <button
             type="button"
             onClick={onToggleAdBlock}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
               adBlockEnabled
-                ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                : 'endcar-icon-well text-slate-600 dark:text-slate-300'
             }`}
           >
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -409,7 +413,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 setSearchResults([]);
                 setQueryInput('');
               }}
-              className="text-xs font-semibold text-blue-500 hover:text-blue-400"
+              className="text-xs font-semibold text-sky-500 hover:text-sky-400"
             >
               Sonuçları Temizle
             </button>
@@ -417,13 +421,13 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
         </div>
 
         {feedback && (
-          <p className="mt-2 text-xs font-medium text-blue-500">{feedback}</p>
+          <p className="mt-2.5 text-xs font-semibold text-sky-500 dark:text-sky-300">{feedback}</p>
         )}
       </div>
 
       {/* Player appears ONLY when user searches/pastes a video */}
       {activeVideo && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-black dark:border-white/10">
+        <div className="overflow-hidden rounded-[24px] border border-white/[0.1] bg-black shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
           <div className="aspect-video w-full bg-black">
             {adBlockEnabled && directStreamUrl ? (
               <video
@@ -443,7 +447,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
               />
             )}
           </div>
-          <div className="flex items-center justify-between gap-3 bg-[#101520] px-4 py-3 text-white">
+          <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] bg-[#090D15] px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-2.5">
               <img
                 src={ENDCAR_LOGO_SRC}
@@ -451,13 +455,13 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 referrerPolicy="no-referrer"
                 className="h-7 w-7 shrink-0 object-contain"
               />
-              <p className="truncate text-sm font-semibold">{activeVideo.title}</p>
+              <p className="truncate text-sm font-bold">{activeVideo.title}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsImmersiveFullscreen(true)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
                 <span>Tam Ekran</span>
@@ -466,7 +470,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 type="button"
                 onClick={() => setActiveVideo(null)}
                 aria-label="Oynatıcıyı kapat"
-                className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-white/10 text-slate-300 hover:text-white"
+                className="flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-300 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -486,7 +490,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 setActiveVideo(item);
                 if (autoFullscreen && !isMusicMode) setIsImmersiveFullscreen(true);
               }}
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-red-500/40 dark:border-white/10 dark:bg-[#111620]"
+              className="endcar-tile flex items-center gap-3 rounded-2xl p-2.5 text-left"
             >
               <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-xl bg-black">
                 <img
@@ -497,7 +501,7 @@ export const YouTubeView: React.FC<YouTubeViewProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-xs font-semibold text-slate-900 dark:text-white">
+                <p className="line-clamp-2 text-xs font-bold text-slate-900 dark:text-white">
                   {item.title}
                 </p>
                 <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">

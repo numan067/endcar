@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Volume2,
 } from 'lucide-react';
+import cockpitHeroImg from '../assets/images/cockpit_hero_night_1797374135806.jpg';
 import { requestAllAppPermissions } from '../utils/nativeBridge';
 import { buildWelcomeGreeting } from '../utils/turkish';
 import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
@@ -60,28 +61,40 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="ENDCAR Karşılama"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07090E]/98 p-4 backdrop-blur-2xl"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#04060A] p-4"
     >
-      <div className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-b from-[#141B29] to-[#0A0E17] p-6 text-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.8)] sm:p-8">
-        {/* Modern Pulsing Logo Animation Header */}
+      {/* Cinematic ambient cockpit backdrop */}
+      <img
+        src={cockpitHeroImg}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-35"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(56,189,248,0.12),rgba(4,6,10,0.88)_60%,rgba(4,6,10,0.96)_100%)]"
+      />
+
+      <div className="relative my-auto w-full max-w-md overflow-hidden rounded-[30px] border border-white/14 bg-[#090D15]/85 p-6 text-slate-100 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl sm:p-8">
+        {/* Emblem Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border border-blue-500/30 bg-gradient-to-tr from-blue-600/20 via-indigo-500/10 to-transparent p-4 shadow-[0_0_40px_rgba(37,99,235,0.35)]">
-            <div className="absolute inset-0 animate-ping rounded-3xl bg-blue-600/10 opacity-75 duration-1000" />
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-[26px] border border-sky-400/30 bg-gradient-to-b from-sky-500/18 to-black/40 p-4 shadow-[0_0_50px_-10px_rgba(56,189,248,0.45)]">
+            <div className="endcar-voice-ring pointer-events-none absolute inset-0 rounded-[26px] border border-sky-400/35" />
             <img
               src={ENDCAR_LOGO_SRC}
               alt="ENDCAR"
               referrerPolicy="no-referrer"
-              className="relative h-16 w-16 object-contain drop-shadow-[0_4px_16px_rgba(37,99,235,0.6)]"
+              className="relative h-16 w-16 object-contain drop-shadow-[0_4px_18px_rgba(56,189,248,0.6)]"
             />
           </div>
-          <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold text-blue-400">
-            PREMIUM ARAÇ KOKPİTİ
-          </span>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-            ENDCAR&apos;a Hoş Geldiniz
+          <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.26em] text-sky-300">
+            ENDCAR Araç Multimedya Sistemi
+          </p>
+          <h1 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            Hoş Geldiniz
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Sesli asistanınız Endam ve akıllı araç sistemleri hazır
+          <p className="mt-1.5 text-xs text-slate-400">
+            Sesli asistanınız Endam ve akıllı kokpit sistemleri hazır
           </p>
         </div>
 
@@ -89,7 +102,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
           <div>
             <label
               htmlFor="driver-name-input"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+              className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400"
             >
               Sürücü Adınız
             </label>
@@ -100,12 +113,12 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               placeholder="Örn: Numan"
-              className="min-h-[50px] w-full rounded-2xl border border-white/15 bg-[#090C12] px-4 text-base font-semibold text-white outline-none transition-colors placeholder:text-slate-600 focus:border-blue-500"
+              className="min-h-[50px] w-full rounded-2xl border border-white/12 bg-black/50 px-4 text-base font-semibold text-white outline-none transition-all placeholder:text-slate-600 focus:border-sky-400 focus:shadow-[0_0_0_3px_rgba(56,189,248,0.16)]"
             />
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0B0F17]/80 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-blue-400">
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+            <div className="flex items-center gap-2 text-[11px] font-semibold text-sky-300">
               <Volume2 className="h-4 w-4 shrink-0" />
               <span>Sesli Karşılama Önizlemesi</span>
             </div>
@@ -115,17 +128,17 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
           </div>
 
           {/* All Initial Permissions Card */}
-          <div className="rounded-2xl border border-blue-500/25 bg-blue-500/10 p-3.5">
+          <div className="rounded-2xl border border-sky-400/20 bg-sky-500/[0.08] p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-300">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
+              <div className="flex items-center gap-2 text-xs font-bold text-sky-200">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-sky-400" />
                 <span>İlk Kurulum &amp; Cihaz İzinleri</span>
               </div>
               <button
                 type="button"
                 disabled={requestingPerms}
                 onClick={handleGrantPermissionsOnly}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-xl bg-blue-600/30 px-3 text-[11px] font-bold text-blue-200 hover:bg-blue-600/50"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-sky-400/30 bg-sky-500/20 px-3 text-[11px] font-bold text-sky-200 transition-colors hover:bg-sky-500/30"
               >
                 {permsGrantedOnce ? (
                   <>
@@ -138,32 +151,32 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
               </button>
             </div>
             <div className="mt-2.5 grid grid-cols-3 gap-2 text-[11px] text-slate-300">
-              <div className="flex items-center gap-1.5 rounded-xl bg-[#090C12] px-2.5 py-2 font-medium">
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-black/45 px-2.5 py-2 font-medium">
                 <Mic className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                 <span className="truncate">Mikrofon</span>
               </div>
-              <div className="flex items-center gap-1.5 rounded-xl bg-[#090C12] px-2.5 py-2 font-medium">
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-black/45 px-2.5 py-2 font-medium">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                 <span className="truncate">GPS Konum</span>
               </div>
-              <div className="flex items-center gap-1.5 rounded-xl bg-[#090C12] px-2.5 py-2 font-medium">
-                <Bell className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-black/45 px-2.5 py-2 font-medium">
+                <Bell className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                 <span className="truncate">Bildirim</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B0F17]/80 p-3.5">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-500/12 text-amber-300">
                 <Mic className="h-5 w-5" />
               </div>
               <div>
                 <p className="text-sm font-bold text-white">
-                  Endam Asistan Sürekli Dinlemede
+                  Endam Sürekli Dinlemede
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-400">
-                  Dokunmadan komut vermenizi sağlar
+                  Dokunmadan sesli komut vermenizi sağlar
                 </p>
               </div>
             </div>
@@ -173,7 +186,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
               aria-checked={voiceAlwaysOn}
               onClick={() => setVoiceAlwaysOn((v) => !v)}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                voiceAlwaysOn ? 'bg-blue-600' : 'bg-white/15'
+                voiceAlwaysOn ? 'bg-amber-500' : 'bg-white/15'
               }`}
             >
               <span
@@ -187,7 +200,7 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
           <button
             type="submit"
             disabled={requestingPerms}
-            className="flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 text-sm font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:from-blue-700 hover:to-indigo-700 active:scale-[0.98] disabled:opacity-70"
+            className="flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 px-6 text-sm font-bold text-white shadow-[0_12px_30px_-10px_rgba(14,165,233,0.7)] transition-all hover:from-sky-300 hover:to-sky-500 active:scale-[0.98] disabled:opacity-70"
           >
             <span>{requestingPerms ? 'Kontrol Ediliyor...' : 'Yolculuğa Başla'}</span>
             <ArrowRight className="h-4 w-4" />
@@ -197,4 +210,3 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
     </div>
   );
 };
-

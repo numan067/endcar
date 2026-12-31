@@ -72,24 +72,26 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Endam Sesli Asistan"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#101520] dark:text-slate-100 sm:p-5"
+        className="endcar-panel flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] p-4 text-slate-900 dark:text-slate-100 sm:p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <img
-              src={ENDCAR_LOGO_SRC}
-              alt="ENDCAR"
-              referrerPolicy="no-referrer"
-              className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(37,99,235,0.4)]"
-            />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-500/12">
+              <img
+                src={ENDCAR_LOGO_SRC}
+                alt="ENDCAR"
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 object-contain drop-shadow-[0_2px_8px_rgba(245,158,11,0.4)]"
+              />
+            </div>
             <div className="min-w-0">
-              <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">
+              <h2 className="font-display truncate text-base font-bold tracking-tight sm:text-lg">
                 Endam Akıllı Asistan
               </h2>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -101,16 +103,16 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Asistanı kapat"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-200/60 dark:hover:bg-white/10"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Continuous Always-On Switch */}
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0A0E16]">
+        <div className="mt-3.5 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/[0.08] dark:bg-black/35">
           <div className="min-w-0">
-            <p className="text-xs font-semibold sm:text-sm">Sesli Asistan Sürekli Açık Kalsın</p>
+            <p className="text-xs font-bold sm:text-sm">Sesli Asistan Sürekli Açık Kalsın</p>
             <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
               Açıkken dokunmadan doğrudan &ldquo;Endam ...&rdquo; diye konuşabilirsiniz
             </p>
@@ -121,7 +123,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
             aria-checked={alwaysOn}
             onClick={() => onToggleAlwaysOn(!alwaysOn)}
             className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-              alwaysOn ? 'bg-blue-600' : 'bg-slate-300 dark:bg-white/15'
+              alwaysOn ? 'bg-amber-500' : 'bg-slate-300 dark:bg-white/15'
             }`}
           >
             <span
@@ -133,23 +135,26 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
         </div>
 
         {/* Conversational Thread + Voice Trigger */}
-        <div className="mt-3 flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#0A0E16]">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/8">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/[0.08] dark:bg-black/35">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={onToggleListeningOnce}
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 ${
+                className={`relative flex h-13 w-13 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 ${
                   isListening
-                    ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30 ring-4 ring-amber-500/20'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                    ? 'bg-amber-500 text-slate-950 shadow-[0_0_28px_rgba(245,158,11,0.6)]'
+                    : 'bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 shadow-[0_8px_22px_-8px_rgba(245,158,11,0.65)] hover:from-amber-300 hover:to-amber-400'
                 }`}
                 aria-label={isListening ? 'Dinlemeyi durdur' : 'Şimdi konuş'}
               >
+                {isListening && (
+                  <span className="endcar-voice-ring pointer-events-none absolute inset-0 rounded-full border-2 border-amber-400" />
+                )}
                 {isListening ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
               </button>
               <div className="min-w-0">
-                <p className="text-xs font-semibold sm:text-sm">
+                <p className="text-xs font-bold sm:text-sm">
                   {isListening
                     ? 'Endam sizi dinliyor...'
                     : isThinking
@@ -167,7 +172,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
             <button
               type="button"
               onClick={onSpeakWelcome}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#131924] dark:text-slate-200"
+              className="endcar-icon-well inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11px] font-semibold text-slate-700 hover:border-amber-400/40 dark:text-slate-200"
             >
               <Volume2 className="h-3.5 w-3.5 text-amber-400" />
               <span>Karşıla</span>
@@ -176,7 +181,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
 
           <div className="mt-3 max-h-48 min-h-[110px] flex-1 space-y-2 overflow-y-auto pr-1">
             {history.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="py-6 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {lastReply ||
                   'Komut verebilir ya da trafik, rota, hava veya yolculuk hakkında sohbet edebilirsiniz.'}
               </p>
@@ -189,8 +194,8 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
                   <div
                     className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                       turn.role === 'user'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white text-slate-800 shadow-sm dark:bg-[#151C28] dark:text-slate-100'
+                        ? 'bg-sky-600 text-white'
+                        : 'border border-slate-200/70 bg-white text-slate-800 dark:border-white/[0.08] dark:bg-[#111722] dark:text-slate-100'
                     }`}
                   >
                     {turn.text}
@@ -199,7 +204,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
               ))
             )}
             {isThinking && (
-              <div className="flex items-center gap-2 text-xs text-blue-400">
+              <div className="flex items-center gap-2 text-xs text-amber-400">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>Endam yanıtlıyor...</span>
               </div>
@@ -209,11 +214,11 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
 
           {voiceError && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-              <p className="text-xs font-medium text-amber-400">{voiceError}</p>
+              <p className="text-xs font-medium text-amber-500 dark:text-amber-300">{voiceError}</p>
               <button
                 type="button"
                 onClick={onRequestMicAndListen}
-                className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600"
+                className="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
               >
                 İzin Ver ve Dinle
               </button>
@@ -228,7 +233,7 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
               key={cmd}
               type="button"
               onClick={() => onSendCommand(cmd)}
-              className="min-h-[34px] rounded-xl bg-slate-100 px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-blue-600 hover:text-white dark:bg-white/6 dark:text-slate-200 dark:hover:bg-blue-600"
+              className="endcar-icon-well min-h-[34px] rounded-xl px-3 text-[11px] font-semibold text-slate-700 transition-all hover:border-amber-400/45 hover:bg-amber-500/15 hover:text-amber-600 dark:text-slate-200 dark:hover:text-amber-200"
             >
               {cmd}
             </button>
@@ -242,13 +247,13 @@ export const EndamAssistantModal: React.FC<EndamAssistantModalProps> = ({
             value={textCmd}
             onChange={(e) => setTextCmd(e.target.value)}
             placeholder="Endam'a sorun veya komut yazın..."
-            className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#0A0E16]"
+            className="endcar-input min-h-[46px] min-w-0 flex-1 rounded-xl px-3.5 text-sm outline-none"
           />
           <button
             type="submit"
             disabled={isThinking}
             aria-label="Komut gönder"
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 text-white hover:bg-blue-700 disabled:opacity-60"
+            className="flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center rounded-xl bg-sky-600 px-4 text-white shadow-[0_6px_18px_-6px_rgba(14,165,233,0.7)] transition-colors hover:bg-sky-500 disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
           </button>

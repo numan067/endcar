@@ -21,6 +21,8 @@ import {
   Tv,
   Youtube,
 } from 'lucide-react';
+import cockpitHeroImg from '../assets/images/cockpit_hero_night_1797374135806.jpg';
+import radioDialImg from '../assets/images/radio_studio_dial_1797374135150.jpg';
 import type {
   AppShortcut,
   EndcarTab,
@@ -61,13 +63,26 @@ interface CockpitHomeViewProps {
   onSpeakWelcome: () => void;
 }
 
-interface LauncherCard {
+interface FeaturedTile {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  icon: React.ReactNode;
+  accentClass: string;
+  dotColorClass: string;
+  bgImage?: string;
+  isLivePlaying?: boolean;
+  onClick: () => void;
+}
+
+interface QuickTile {
   id: string;
   title: string;
   subtitle: string;
-  gradientClass: string;
-  iconBgClass: string;
   icon: React.ReactNode;
+  iconToneClass: string;
+  badge?: string;
   onClick: () => void;
 }
 
@@ -125,12 +140,8 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         ? 'İyi günler'
         : 'İyi akşamlar';
 
-  const greetingLine = driverName
-    ? `${baseGreeting}, ${driverName}`
-    : baseGreeting;
-
-  const mapSubtitle =
-    preferredMapApp === 'yandex' ? 'Yandex Haritalar' : 'Google Haritalar';
+  const greetingLine = driverName ? `${baseGreeting}, ${driverName}` : baseGreeting;
+  const mapSubtitle = preferredMapApp === 'yandex' ? 'Yandex Haritalar' : 'Google Haritalar';
 
   const handleWhereIsMyCar = () => {
     if (parkingSpot) {
@@ -140,124 +151,120 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
     }
   };
 
-  const cards: LauncherCard[] = [
-    {
-      id: 'tv',
-      title: 'TV',
-      subtitle: 'Canlı TV ve IPTV',
-      gradientClass:
-        'from-amber-900/35 via-[#181512] to-[#111319] dark:from-[#3A2B16]/75 dark:via-[#1B1712] dark:to-[#12141A]',
-      iconBgClass: 'bg-amber-600/30 text-amber-300 border-amber-500/30',
-      icon: <Tv className="h-4 w-4" />,
-      onClick: () => onNavigate('tv'),
-    },
-    {
-      id: 'youtube',
-      title: 'YouTube',
-      subtitle: 'Video izle',
-      gradientClass:
-        'from-rose-950/50 via-[#1E1316] to-[#121319] dark:from-[#43191D]/80 dark:via-[#1E1417] dark:to-[#12141A]',
-      iconBgClass: 'bg-red-600/30 text-red-400 border-red-500/30',
-      icon: <Youtube className="h-4 w-4" />,
-      onClick: () => onNavigate('youtube'),
-    },
-    {
-      id: 'ytmusic',
-      title: 'YT Müzik',
-      subtitle: 'YouTube Müzik',
-      gradientClass:
-        'from-slate-800/60 via-[#181920] to-[#12141A] dark:from-[#2B2D36]/80 dark:via-[#181A22] dark:to-[#12141A]',
-      iconBgClass: 'bg-slate-600/35 text-slate-200 border-slate-400/25',
-      icon: <Music2 className="h-4 w-4" />,
-      onClick: () => onNavigate('ytmusic'),
-    },
-    {
-      id: 'phone-apps',
-      title: 'Araç Uygulamaları',
-      subtitle: 'Telefondan uygulama seç',
-      gradientClass:
-        'from-cyan-950/55 via-[#121B22] to-[#11141B] dark:from-[#163644]/80 dark:via-[#131E26] dark:to-[#11141A]',
-      iconBgClass: 'bg-cyan-600/30 text-cyan-300 border-cyan-500/30',
-      icon: <Smartphone className="h-4 w-4" />,
-      onClick: onOpenPhoneAppPicker,
-    },
+  // Mini circular arc calculation for the hero speed widget (0..220 km/h)
+  const displaySpeed = gpsActive ? speedKmh : 0;
+  const speedRatio = Math.min(1, Math.max(0, displaySpeed / 220));
+  const arcRadius = 24;
+  const arcCirc = 2 * Math.PI * arcRadius;
+  const arcSweep = arcCirc * 0.72;
+  const arcFill = arcSweep * speedRatio;
+
+  const featuredTiles: FeaturedTile[] = [
     {
       id: 'radio',
+      eyebrow: currentStation ? (isRadioPlaying ? 'CANLI YAYINDA' : 'DURAKLATILDI') : 'SES SİSTEMİ',
       title: 'Radyo',
-      subtitle: currentStation
-        ? `${currentStation.name} · ${isRadioPlaying ? 'Çalıyor' : 'Durdu'}`
-        : 'İnternet Radyoları',
-      gradientClass:
-        'from-emerald-950/50 via-[#121D1A] to-[#11141A] dark:from-[#163A2E]/80 dark:via-[#121E1A] dark:to-[#11141A]',
-      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
-      icon: <RadioIcon className="h-4 w-4" />,
+      subtitle: currentStation ? currentStation.name : 'Türkiye & dünya radyoları',
+      icon: <RadioIcon className="h-5 w-5" />,
+      accentClass: 'text-amber-400 border-amber-400/25 bg-amber-500/12',
+      dotColorClass: isRadioPlaying ? 'bg-amber-400' : 'bg-slate-400/60',
+      bgImage: radioDialImg,
+      isLivePlaying: isRadioPlaying && Boolean(currentStation),
       onClick: () => onNavigate('radio'),
     },
     {
       id: 'maps',
+      eyebrow: 'NAVİGASYON',
       title: 'Harita',
-      subtitle: mapSubtitle,
-      gradientClass:
-        'from-blue-950/55 via-[#131826] to-[#11141B] dark:from-[#182E52]/80 dark:via-[#141C2B] dark:to-[#11141A]',
-      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
+      subtitle: parkingSpot ? `Park kayıtlı · ${parkingSpot.savedAt}` : mapSubtitle,
       icon:
         preferredMapApp === 'yandex' ? (
-          <Compass className="h-4 w-4" />
+          <Compass className="h-5 w-5" />
         ) : (
-          <Navigation className="h-4 w-4" />
+          <Navigation className="h-5 w-5" />
         ),
+      accentClass: 'text-sky-400 border-sky-400/25 bg-sky-500/12',
+      dotColorClass: gpsActive ? 'bg-emerald-400' : 'bg-sky-400/70',
       onClick: () => onNavigate('maps'),
+    },
+    {
+      id: 'youtube',
+      eyebrow: 'VİDEO',
+      title: 'YouTube',
+      subtitle: 'Reklamsız tam ekran izle',
+      icon: <Youtube className="h-5 w-5" />,
+      accentClass: 'text-rose-400 border-rose-400/25 bg-rose-500/12',
+      dotColorClass: 'bg-rose-400',
+      onClick: () => onNavigate('youtube'),
+    },
+    {
+      id: 'tv',
+      eyebrow: 'YAYIN',
+      title: 'Canlı TV',
+      subtitle: 'Ulusal kanallar & IPTV',
+      icon: <Tv className="h-5 w-5" />,
+      accentClass: 'text-sky-300 border-sky-300/25 bg-sky-400/10',
+      dotColorClass: 'bg-sky-400',
+      onClick: () => onNavigate('tv'),
+    },
+  ];
+
+  const secondaryTiles: QuickTile[] = [
+    {
+      id: 'ytmusic',
+      title: 'YT Müzik',
+      subtitle: 'Müzik & listeler',
+      icon: <Music2 className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-slate-700 dark:text-slate-200',
+      onClick: () => onNavigate('ytmusic'),
     },
     {
       id: 'where-is-car',
       title: 'Arabam Nerede',
-      subtitle: parkingSpot
-        ? `Park: ${parkingSpot.savedAt} · Konumu aç`
-        : 'Park Ettim ile kaydet',
-      gradientClass:
-        'from-green-950/50 via-[#121D15] to-[#11141A] dark:from-[#183C22]/80 dark:via-[#132018] dark:to-[#11141A]',
-      iconBgClass: 'bg-green-600/30 text-green-300 border-green-500/30',
-      icon: <MapPin className="h-4 w-4" />,
+      subtitle: parkingSpot ? `Park: ${parkingSpot.savedAt}` : 'Konum kaydet',
+      icon: <MapPin className="h-[18px] w-[18px]" />,
+      iconToneClass: parkingSpot ? 'text-emerald-500 dark:text-emerald-400' : 'text-amber-500 dark:text-amber-400',
+      badge: parkingSpot ? 'Kayıtlı' : undefined,
       onClick: handleWhereIsMyCar,
-    },
-    {
-      id: 'web',
-      title: 'Web',
-      subtitle: 'Dahili tarayıcı',
-      gradientClass:
-        'from-sky-950/55 via-[#121926] to-[#11141B] dark:from-[#16314A]/80 dark:via-[#131C2B] dark:to-[#11141A]',
-      iconBgClass: 'bg-sky-600/30 text-sky-300 border-sky-500/30',
-      icon: <Globe className="h-4 w-4" />,
-      onClick: () => onNavigate('web'),
     },
     {
       id: 'mirror',
       title: 'Ekran Yansıtma',
-      subtitle: 'Kablosuz & Android Auto',
-      gradientClass:
-        'from-violet-950/55 via-[#181526] to-[#11141B] dark:from-[#2C204D]/80 dark:via-[#19162B] dark:to-[#11141A]',
-      iconBgClass: 'bg-violet-600/30 text-violet-300 border-violet-500/30',
-      icon: <Cast className="h-4 w-4" />,
+      subtitle: 'Cast & Android Auto',
+      icon: <Cast className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-sky-600 dark:text-sky-400',
       onClick: () => onNavigate('mirror'),
     },
     {
+      id: 'web',
+      title: 'Web Tarayıcı',
+      subtitle: 'Dahili & tam ekran',
+      icon: <Globe className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-sky-600 dark:text-sky-300',
+      onClick: () => onNavigate('web'),
+    },
+    {
+      id: 'phone-apps',
+      title: 'Araç Uygulamaları',
+      subtitle: 'Telefondan seç',
+      icon: <Smartphone className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-slate-700 dark:text-slate-200',
+      onClick: onOpenPhoneAppPicker,
+    },
+    {
       id: 'web-shortcut-add',
-      title: 'Web Kısayolu Ekle',
+      title: 'Web Kısayolu',
       subtitle: 'Kokpite site sabitle',
-      gradientClass:
-        'from-blue-950/50 via-[#131823] to-[#11141B] dark:from-[#1B2C4A]/80 dark:via-[#141B29] dark:to-[#11141A]',
-      iconBgClass: 'bg-blue-600/30 text-blue-300 border-blue-500/30',
-      icon: <BookmarkPlus className="h-4 w-4" />,
+      icon: <BookmarkPlus className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-sky-600 dark:text-sky-400',
       onClick: onOpenWebShortcutModal,
     },
     {
       id: 'whatsapp',
       title: 'WhatsApp',
-      subtitle: 'Mesaj ve hızlı arama',
-      gradientClass:
-        'from-teal-950/50 via-[#121C1B] to-[#11141A] dark:from-[#163932]/75 dark:via-[#131E1C] dark:to-[#11141A]',
-      iconBgClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/30',
-      icon: <MessageCircle className="h-4 w-4" />,
+      subtitle: 'Mesaj & arama',
+      icon: <MessageCircle className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-emerald-600 dark:text-emerald-400',
       onClick: () =>
         launchPhonePackageOrUrl(
           'com.whatsapp',
@@ -269,22 +276,17 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
     {
       id: 'apps-hub',
       title: 'Araçlar',
-      subtitle: 'Sosyal medya & hesap',
-      gradientClass:
-        'from-indigo-950/50 via-[#161522] to-[#11141A] dark:from-[#262148]/80 dark:via-[#181726] dark:to-[#11141A]',
-      iconBgClass: 'bg-indigo-600/30 text-indigo-300 border-indigo-500/30',
-      icon: <Grid2x2 className="h-4 w-4" />,
+      subtitle: 'Sayaç, not & sosyal',
+      icon: <Grid2x2 className="h-[18px] w-[18px]" />,
+      iconToneClass: 'text-amber-600 dark:text-amber-400',
       onClick: () => onNavigate('apps'),
     },
   ];
 
-  const userPhoneCards: LauncherCard[] = customShortcuts.map((sc) => ({
+  const userPhoneCards: QuickTile[] = customShortcuts.map((sc) => ({
     id: sc.id,
     title: sc.name,
     subtitle: sc.subtitle || (sc.category === 'Web' ? 'Web Kısayolu' : 'Telefon Uygulaması'),
-    gradientClass:
-      'from-slate-800/50 via-[#151822] to-[#11141A] dark:from-[#202636]/80 dark:via-[#151923] dark:to-[#11141A]',
-    iconBgClass: 'bg-white/10 text-white border-white/15',
     icon: sc.iconDataUrl ? (
       <img
         src={sc.iconDataUrl}
@@ -293,8 +295,9 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
         className="h-5 w-5 rounded-md object-cover"
       />
     ) : (
-      <Globe className="h-4 w-4" />
+      <Globe className="h-[18px] w-[18px]" />
     ),
+    iconToneClass: 'text-sky-400',
     onClick: () =>
       launchPhonePackageOrUrl(
         sc.packageName,
@@ -304,165 +307,369 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
       ),
   }));
 
-  const allCards = [...cards, ...userPhoneCards];
-
   return (
-    <div className="flex w-full max-w-full flex-col gap-2.5 overflow-x-hidden">
-      {/* Compact Header with Transparent Floating ENDCAR Logo */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 dark:border-white/8 dark:bg-[#11151E] sm:px-3.5">
-        <button
-          type="button"
-          onClick={onSpeakWelcome}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-          title="Karşılama anonsunu dinle"
-        >
-          <img
-            src={ENDCAR_LOGO_SRC}
-            alt="ENDCAR"
-            referrerPolicy="no-referrer"
-            className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_2px_8px_rgba(37,99,235,0.45)]"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
-              {greetingLine}
-            </p>
-            <p className="truncate text-[10px] capitalize text-slate-500 dark:text-slate-400">
-              {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
-            </p>
-          </div>
-        </button>
+    <div className="flex w-full max-w-full flex-col gap-3.5 overflow-x-hidden sm:gap-4">
+      {/* HERO COCKPIT SHOWCASE — Obsidian Smoked Glass + Night Highway Backdrop */}
+      <section className="relative overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#070A10] text-white shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)]">
+        <img
+          src={cockpitHeroImg}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-[1.02] object-cover object-center opacity-45"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#05080F]/95 via-[#070C15]/78 to-[#070A11]/55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#05070C]/92 via-transparent to-[#05070C]/50"
+        />
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="font-mono-tabular pr-0.5 text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-xl">
-            {timeString}
-          </span>
-
-          <button
-            type="button"
-            onClick={onOpenPhoneAppPicker}
-            aria-label="Araç Uygulamaları"
-            title="Araç Uygulamaları"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
-          >
-            <Smartphone className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => (onOpenVpnSettings ? onOpenVpnSettings() : onNavigate('settings'))}
-            aria-label="1.1.1.1 WARP VPN"
-            title={warpActive ? 'WARP VPN Açık' : '1.1.1.1 WARP VPN Ayarı'}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
-              warpActive
-                ? 'border-orange-500/60 bg-orange-500/20 text-orange-400'
-                : 'border-slate-200 bg-slate-100 text-slate-600 hover:border-orange-500/40 hover:text-orange-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-300'
-            }`}
-          >
-            <Shield className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            aria-label="Ayarlar"
-            title="Ayarlar"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:border-blue-500/40 hover:text-blue-500 dark:border-white/12 dark:bg-white/6 dark:text-slate-200"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAssistant}
-            aria-label="Endam Sesli Asistan"
-            title={voiceAlwaysOn ? 'Endam Sürekli Açık' : 'Endam Sesli Asistan'}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
-              isListening
-                ? 'border-amber-400 bg-amber-500 text-white shadow-md shadow-amber-500/30'
-                : voiceAlwaysOn
-                  ? 'border-amber-400/70 bg-amber-500/20 text-amber-300'
-                  : 'border-amber-500/45 bg-amber-500/12 text-amber-500 dark:text-amber-300'
-            }`}
-          >
-            <Mic className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Slim Line-Card Speedometer Strip */}
-      <button
-        type="button"
-        onClick={onOpenSpeedometer}
-        className="flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-left transition-colors hover:border-blue-500/45 active:scale-[0.99] dark:border-white/10 dark:bg-[#11151E]"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600/15 text-blue-500 dark:text-blue-400">
-            <Gauge className="h-4 w-4" />
-          </div>
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="font-mono-tabular text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {gpsActive ? speedKmh : 0} km/s
-            </span>
-            <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {carConnected ? 'Android Auto bağlı · Araçta aç' : `${gpsStatusText} · Hız ve Harita`}
-            </span>
-          </div>
-        </div>
-
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white">
-          <span>Göster</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-        </span>
-      </button>
-
-      {/* Compact OEM Tinted Card Grid */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {allCards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            onClick={card.onClick}
-            className={`group flex min-h-[76px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-gradient-to-b p-2.5 text-left transition-transform active:scale-[0.98] dark:border-white/10 ${card.gradientClass}`}
-          >
-            <div className="flex w-full items-center justify-between gap-1.5">
-              <div
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${card.iconBgClass}`}
-              >
-                {card.icon}
+        <div className="relative flex flex-col gap-5 p-4 sm:gap-6 sm:p-6">
+          {/* Top Utility Strip */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onSpeakWelcome}
+              title="Karşılama anonsunu dinle"
+              className="group flex min-w-0 items-center gap-3 text-left"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black/40 backdrop-blur-md transition-all group-hover:border-sky-400/50">
+                <img
+                  src={ENDCAR_LOGO_SRC}
+                  alt="ENDCAR"
+                  referrerPolicy="no-referrer"
+                  className="h-7 w-7 object-contain drop-shadow-[0_2px_10px_rgba(56,189,248,0.55)]"
+                />
               </div>
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/12 bg-black/25 text-slate-300 transition-colors group-hover:text-white">
-                <ChevronRight className="h-3 w-3" />
-              </span>
+              <div className="min-w-0">
+                <h1 className="font-display truncate text-base font-bold tracking-tight text-white sm:text-xl">
+                  {greetingLine}
+                </h1>
+                <p className="truncate text-[11px] font-medium capitalize text-slate-300/85">
+                  {dateString} · {driverName ? `${formatTurkishGenitive(driverName)} aracı` : 'İyi yolculuklar'}
+                </p>
+              </div>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={onOpenPhoneAppPicker}
+                aria-label="Araç Uygulamaları"
+                title="Araç Uygulamaları"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-black/35 text-slate-200 backdrop-blur-md transition-all hover:border-sky-400/45 hover:text-white active:scale-95"
+              >
+                <Smartphone className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (onOpenVpnSettings ? onOpenVpnSettings() : onNavigate('settings'))}
+                aria-label="1.1.1.1 WARP VPN"
+                title={warpActive ? 'WARP VPN Açık' : '1.1.1.1 WARP VPN Ayarı'}
+                className={`flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-md transition-all active:scale-95 ${
+                  warpActive
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
+                    : 'border-white/12 bg-black/35 text-slate-300 hover:border-amber-400/45 hover:text-amber-300'
+                }`}
+              >
+                <Shield className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('settings')}
+                aria-label="Ayarlar"
+                title="Ayarlar"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-black/35 text-slate-200 backdrop-blur-md transition-all hover:border-sky-400/45 hover:text-white active:scale-95"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAssistant}
+                aria-label="Endam Sesli Asistan"
+                title={voiceAlwaysOn ? 'Endam Sürekli Açık' : 'Endam Sesli Asistan'}
+                className={`relative flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold backdrop-blur-md transition-all active:scale-95 ${
+                  isListening
+                    ? 'border-amber-300 bg-amber-500 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.55)]'
+                    : voiceAlwaysOn
+                      ? 'border-amber-400/60 bg-amber-500/22 text-amber-200 shadow-[0_0_18px_rgba(245,158,11,0.22)] hover:bg-amber-500/30'
+                      : 'border-amber-400/40 bg-amber-500/14 text-amber-200 hover:bg-amber-500/22'
+                }`}
+              >
+                {(isListening || voiceAlwaysOn) && (
+                  <span className="endcar-voice-ring pointer-events-none absolute inset-0 rounded-xl border border-amber-400/70" />
+                )}
+                <Mic className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Endam</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Row: Architectural Digital Clock + Integrated Speed Telemetry Cluster */}
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="min-w-0">
+              <div className="font-display tabular-nums text-[48px] font-semibold leading-none tracking-[-0.04em] text-white sm:text-[62px]">
+                {timeString}
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/40 px-2.5 py-1 text-slate-200 backdrop-blur-md">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      gpsActive ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-sky-400'
+                    }`}
+                  />
+                  <span>{gpsActive ? 'GPS Aktif' : gpsStatusText}</span>
+                </span>
+
+                {carConnected && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-sky-200 backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
+                    <span>Android Auto</span>
+                  </span>
+                )}
+
+                {warpActive && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-emerald-200 backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                    <span>WARP Güvenli</span>
+                  </span>
+                )}
+
+                {parkingSpot && (
+                  <button
+                    type="button"
+                    onClick={handleWhereIsMyCar}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/14 px-2.5 py-1 text-amber-200 backdrop-blur-md transition-colors hover:bg-amber-500/24"
+                  >
+                    <MapPin className="h-3 w-3" />
+                    <span>Park: {parkingSpot.savedAt}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="mt-1.5 min-w-0 w-full">
-              <p className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
-                {card.title}
-              </p>
-              <p className="truncate text-[10px] text-slate-300/80">
-                {card.subtitle}
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
+            {/* Tactile Mini Speedometer Launch Cluster */}
+            <button
+              type="button"
+              onClick={onOpenSpeedometer}
+              className="group flex shrink-0 items-center gap-3.5 rounded-2xl border border-white/14 bg-black/45 px-4 py-3 text-left backdrop-blur-xl transition-all hover:border-sky-400/45 hover:bg-black/60 active:scale-[0.98]"
+            >
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 60 60" className="h-14 w-14">
+                  <defs>
+                    <linearGradient id="endcarHeroArc" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#38BDF8" />
+                      <stop offset="100%" stopColor={displaySpeed >= 120 ? '#EF4444' : '#F59E0B'} />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="30"
+                    cy="30"
+                    r={arcRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={`${arcSweep} ${arcCirc}`}
+                    transform="rotate(140 30 30)"
+                  />
+                  <circle
+                    cx="30"
+                    cy="30"
+                    r={arcRadius}
+                    fill="none"
+                    stroke="url(#endcarHeroArc)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={`${arcFill} ${arcCirc}`}
+                    transform="rotate(140 30 30)"
+                    style={{ transition: 'stroke-dasharray 240ms ease-out' }}
+                  />
+                </svg>
+                <Gauge className="absolute h-4 w-4 text-sky-300 transition-transform group-hover:scale-110" />
+              </div>
 
-      {/* Fixed Bottom 5-Action Quick Dock (Kokpit / Yakıt / Park Ettim / Arabam / Endam) */}
+              <div className="min-w-0 pr-1">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display tabular-nums text-2xl font-bold leading-none text-white sm:text-3xl">
+                    {displaySpeed}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-300">km/s</span>
+                </div>
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-sky-300">
+                  <span>Hız ve Harita</span>
+                  <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* PRIMARY FEATURED MEDIA & NAV DECK — Balanced 2x2 / 4-Column Instrument Cards */}
+      <section aria-label="Öne çıkan araç sistemleri">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {featuredTiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={tile.onClick}
+              className={`endcar-tile group flex min-h-[126px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-4 text-left sm:min-h-[138px] ${
+                tile.id === 'radio' ? 'endcar-tile-amber' : ''
+              }`}
+            >
+              {tile.bgImage && (
+                <>
+                  <img
+                    src={tile.bgImage}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-35 dark:opacity-28 dark:group-hover:opacity-42"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-[#080B12]/96 via-[#080B12]/72 to-[#080B12]/42 dark:block"
+                  />
+                </>
+              )}
+
+              <div className="relative flex w-full items-start justify-between gap-2">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tile.accentClass}`}
+                >
+                  {tile.icon}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {tile.isLivePlaying ? (
+                    <span className="flex h-3.5 items-end gap-[2px] text-amber-400" aria-label="Çalıyor">
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '0ms' }} />
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '220ms' }} />
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '440ms' }} />
+                    </span>
+                  ) : (
+                    <span className={`h-1.5 w-1.5 rounded-full ${tile.dotColorClass}`} />
+                  )}
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-500 dark:text-slate-500 dark:group-hover:text-sky-300" />
+                </div>
+              </div>
+
+              <div className="relative mt-4 min-w-0 w-full">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400">
+                  {tile.eyebrow}
+                </p>
+                <p className="font-display mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white sm:text-[19px]">
+                  {tile.title}
+                </p>
+                <p className="truncate text-xs text-slate-600 dark:text-slate-300/80">
+                  {tile.subtitle}
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* SECONDARY COCKPIT GRID — Cohesive Monochrome Smoked-Glass Tiles */}
+      <section aria-label="Diğer araç kısayolları">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          {secondaryTiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={tile.onClick}
+              className="endcar-tile group flex min-h-[74px] min-w-0 items-center gap-3 rounded-2xl px-3.5 py-3 text-left"
+            >
+              <div
+                className={`endcar-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 ${tile.iconToneClass}`}
+              >
+                {tile.icon}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-[13px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-sm">
+                    {tile.title}
+                  </p>
+                  {tile.badge && (
+                    <span className="shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-300">
+                      {tile.badge}
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {tile.subtitle}
+                </p>
+              </div>
+
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400/70 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-500 dark:text-slate-600 dark:group-hover:text-sky-300" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* USER-PINNED SHORTCUTS (Rendered cleanly when present) */}
+      {userPhoneCards.length > 0 && (
+        <section aria-label="Sabitlenen kısayollar" className="pt-0.5">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+              Sabitlenen Kısayollar
+            </h2>
+            <button
+              type="button"
+              onClick={onOpenWebShortcutModal}
+              className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+            >
+              + Yeni Ekle
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            {userPhoneCards.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={card.onClick}
+                className="endcar-tile group flex min-h-[68px] min-w-0 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left"
+              >
+                <div
+                  className={`endcar-icon-well flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.iconToneClass}`}
+                >
+                  {card.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold text-slate-900 dark:text-white">
+                    {card.title}
+                  </p>
+                  <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                    {card.subtitle}
+                  </p>
+                </div>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400/60 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-400" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* FLOATING LUXURY QUICK-ACTION DOCK (Kokpit / Yakıt / Park Ettim / Arabam / Endam) */}
       <nav
         aria-label="Hızlı alt menü"
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-2.5 py-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 lg:pl-[88px]"
+        className="fixed bottom-3 left-3 right-3 z-30 lg:left-[98px] lg:right-5"
       >
-        <div className="mx-auto grid max-w-[1440px] grid-cols-5 gap-1.5">
+        <div className="endcar-dock mx-auto grid max-w-2xl grid-cols-5 items-center gap-1 rounded-[24px] p-1.5 sm:gap-1.5 sm:p-2">
           <button
             type="button"
             onClick={onSpeakWelcome}
-            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 text-sky-600 transition-colors hover:bg-slate-200/60 dark:text-sky-300 dark:hover:bg-white/[0.06]"
             title="Karşılama"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-              <Home className="h-3.5 w-3.5" />
-            </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            <Home className="h-[18px] w-[18px]" />
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-200">
               Kokpit
             </span>
           </button>
@@ -470,13 +677,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
           <button
             type="button"
             onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
-            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-amber-500 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-amber-300"
             title="Yakın akaryakıt"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12">
-              <Fuel className="h-3.5 w-3.5" />
-            </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            <Fuel className="h-[18px] w-[18px]" />
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-200">
               Yakıt
             </span>
           </button>
@@ -484,13 +689,13 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
           <button
             type="button"
             onClick={onParkHereQuick}
-            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-amber-500 transition-colors hover:border-amber-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-amber-400"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] bg-slate-900/5 px-1 text-amber-600 transition-colors hover:bg-amber-500/12 dark:bg-white/[0.04] dark:text-amber-400"
             title="Mevcut konumu park yeri olarak kaydet"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/12 font-mono-tabular text-[11px] font-extrabold">
+            <span className="font-display flex h-[20px] w-[20px] items-center justify-center rounded-md border border-amber-500/50 bg-amber-500/15 text-[11px] font-extrabold leading-none">
               P
             </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-800 dark:text-slate-100">
               Park Ettim
             </span>
           </button>
@@ -498,13 +703,11 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
           <button
             type="button"
             onClick={handleWhereIsMyCar}
-            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-emerald-500 transition-colors hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-emerald-400"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 text-emerald-600 transition-colors hover:bg-slate-200/60 dark:text-emerald-400 dark:hover:bg-white/[0.06]"
             title="Kayıtlı park konumunu haritada aç"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12">
-              <MapPin className="h-3.5 w-3.5" />
-            </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            <MapPin className="h-[18px] w-[18px]" />
+            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-200">
               Arabam
             </span>
           </button>
@@ -512,13 +715,15 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
           <button
             type="button"
             onClick={onOpenAssistant}
-            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50/80 p-1 text-blue-500 transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#141821] dark:text-blue-400"
+            className={`relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 transition-all active:scale-95 ${
+              isListening
+                ? 'bg-amber-500 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.55)]'
+                : 'bg-gradient-to-b from-amber-500/24 to-amber-600/16 text-amber-600 hover:from-amber-500/32 hover:to-amber-600/22 dark:text-amber-300'
+            }`}
             title="Endam Asistan"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-blue-500/35 bg-blue-500/12">
-              <Mic className="h-3.5 w-3.5" />
-            </span>
-            <span className="w-full truncate text-center text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+            <Mic className="h-[18px] w-[18px]" />
+            <span className="w-full truncate text-center text-[10px] font-bold">
               Endam
             </span>
           </button>

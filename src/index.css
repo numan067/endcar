@@ -4,7 +4,34 @@
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Daylight Cockpit Tokens (Polestar / CarPlay Day) */
+    --endcar-bg: #eef2f6;
+    --endcar-surface: rgba(255, 255, 255, 0.9);
+    --endcar-surface-solid: #ffffff;
+    --endcar-surface-elevated: rgba(255, 255, 255, 0.96);
+    --endcar-border: rgba(15, 23, 42, 0.08);
+    --endcar-border-strong: rgba(15, 23, 42, 0.14);
+    --endcar-ice: #0284c7;
+    --endcar-amber: #d97706;
+    --endcar-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --endcar-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+  }
+
+  .dark {
+    /* Luxury Night Cockpit Tokens (Obsidian, Ice Blue & Warm Amber) */
+    --endcar-bg: #05070b;
+    --endcar-surface: rgba(13, 18, 27, 0.78);
+    --endcar-surface-solid: #0b0f17;
+    --endcar-surface-elevated: rgba(18, 24, 36, 0.86);
+    --endcar-border: rgba(255, 255, 255, 0.08);
+    --endcar-border-strong: rgba(255, 255, 255, 0.14);
+    --endcar-ice: #38bdf8;
+    --endcar-amber: #f59e0b;
+    --endcar-specular: inset 0 1px 0 rgba(255, 255, 255, 0.075);
+    --endcar-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.78), 0 4px 14px -4px rgba(0, 0, 0, 0.45);
   }
 
   html {
@@ -12,13 +39,20 @@
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
     max-width: 100%;
+    background-color: var(--endcar-bg);
   }
 
   body {
     margin: 0;
     overflow-x: hidden;
     max-width: 100%;
+    background-color: var(--endcar-bg);
   }
+}
+
+/* Display typography for cockpit headings, clock, and telemetry */
+.font-display {
+  font-family: var(--font-display);
 }
 
 .font-mono-tabular {
@@ -28,6 +62,185 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Ambient luxury cabin backdrop lighting */
+.endcar-canvas {
+  background-color: var(--endcar-bg);
+  background-image:
+    radial-gradient(65% 45% at 10% 0%, rgba(2, 132, 199, 0.08), transparent 60%),
+    radial-gradient(50% 40% at 92% 100%, rgba(217, 119, 6, 0.06), transparent 62%);
+}
+
+.dark .endcar-canvas {
+  background-color: #05070b;
+  background-image:
+    radial-gradient(65% 48% at 12% 0%, rgba(56, 189, 248, 0.09), transparent 62%),
+    radial-gradient(52% 44% at 92% 96%, rgba(245, 158, 11, 0.065), transparent 62%),
+    linear-gradient(180deg, #060910 0%, #05070b 55%, #04060a 100%);
+}
+
+/* Primary smoked-glass automotive panel */
+.endcar-panel {
+  background: var(--endcar-surface);
+  border: 1px solid var(--endcar-border);
+  box-shadow: var(--endcar-specular), var(--endcar-shadow);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+}
+
+/* Interactive cockpit tile with machined highlight & tactile hover */
+.endcar-tile {
+  position: relative;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 251, 0.92) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 20px -12px rgba(15, 23, 42, 0.14);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    background 220ms ease;
+}
+
+.dark .endcar-tile {
+  background: linear-gradient(165deg, rgba(20, 27, 40, 0.88) 0%, rgba(9, 13, 21, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    0 14px 32px -18px rgba(0, 0, 0, 0.85);
+}
+
+.endcar-tile:hover {
+  border-color: rgba(2, 132, 199, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 28px -12px rgba(2, 132, 199, 0.16);
+}
+
+.dark .endcar-tile:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: linear-gradient(165deg, rgba(25, 34, 50, 0.94) 0%, rgba(11, 16, 26, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 18px 36px -14px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(56, 189, 248, 0.1);
+}
+
+.endcar-tile:active {
+  transform: scale(0.98);
+}
+
+/* Warm amber variant for Endam voice & dial highlights */
+.endcar-tile-amber:hover {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.dark .endcar-tile-amber:hover {
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 18px 36px -14px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(245, 158, 11, 0.12);
+}
+
+/* Floating glass dock bar */
+.endcar-dock {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 42px -12px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+.dark .endcar-dock {
+  background: rgba(10, 14, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 22px 48px -12px rgba(0, 0, 0, 0.88);
+}
+
+/* Tactile icon housing */
+.endcar-icon-well {
+  background: rgba(15, 23, 42, 0.045);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.dark .endcar-icon-well {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Inputs aligned with cockpit chrome */
+.endcar-input {
+  background: rgba(248, 250, 252, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.dark .endcar-input {
+  background: rgba(7, 10, 16, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.endcar-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
+/* Animated subtle equalizer bars for live audio/radio */
+@keyframes endcar-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.endcar-eq-bar {
+  transform-origin: bottom;
+  animation: endcar-eq-bar 900ms ease-in-out infinite;
+}
+
+/* Subtle pulsing ring for Endam active voice */
+@keyframes endcar-voice-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.endcar-voice-ring {
+  animation: endcar-voice-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Smooth page enter transition (opacity-only so fixed docks/overlays stay viewport-anchored) */
+@keyframes endcar-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.endcar-enter {
+  animation: endcar-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Custom OEM automotive range sliders */
@@ -49,25 +262,26 @@ input[type="range"].endcar-slider::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 9999px;
-  background: #2563eb;
-  border: 2px solid #ffffff;
+  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  border: 2px solid #f8fafc;
   margin-top: -7px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
 }
 
 input[type="range"].endcar-slider::-webkit-slider-thumb:active {
-  transform: scale(1.15);
+  transform: scale(1.16);
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.22);
 }
 
-/* Leaflet map container dark theme polish */
+/* Leaflet map container obsidian polish */
 .leaflet-container {
   font-family: var(--font-sans);
-  background: #090c12;
+  background: #05070b;
 }
 
 .dark .leaflet-tile-pane {
-  filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%);
+  filter: invert(93%) hue-rotate(188deg) brightness(88%) contrast(102%) saturate(75%);
 }
 
 /* Subtle scrollbar for cockpit lists */
@@ -79,9 +293,9 @@ input[type="range"].endcar-slider::-webkit-slider-thumb:active {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.22);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(56, 189, 248, 0.4);
 }

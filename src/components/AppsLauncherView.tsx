@@ -442,7 +442,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
             <button
               type="button"
               onClick={toggleNativeFs}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
             >
               {isNativeFs ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               <span>{isNativeFs ? 'Pencere' : 'Cihaz Tam Ekran'}</span>
@@ -466,21 +466,21 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
       {/* Universal Fullscreen Video / Web App Launcher Bar */}
       <form
         onSubmit={handleQuickLaunchSubmit}
-        className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] sm:flex-row sm:items-center"
+        className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90 sm:flex-row sm:items-center"
       >
         <div className="relative min-w-0 flex-1">
-          <Film className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-500" />
+          <Film className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-500" />
           <input
             type="text"
             value={quickVideoUrl}
             onChange={(e) => setQuickVideoUrl(e.target.value)}
             placeholder="Video (.mp4, .m3u8, Vimeo, YouTube) veya web adresi yapıştır..."
-            className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-100"
+            className="min-h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D] dark:text-slate-100"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+          className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-sky-500 whitespace-nowrap"
         >
           <Maximize2 className="h-4 w-4" />
           <span>Tam Ekran Aç</span>
@@ -490,7 +490,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left: App Launcher Grid & Phone App Importer */}
         <div className="min-w-0 space-y-5 lg:col-span-7">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] sm:p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#0B0F17]/90 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 sm:text-lg">
@@ -503,7 +503,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenPhoneAppPicker}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-blue-700 whitespace-nowrap"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-sky-500 whitespace-nowrap"
               >
                 <Smartphone className="h-4 w-4" />
                 <span>Telefondan Uygulama Ekle</span>
@@ -520,7 +520,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                     onClick={() => setCategoryFilter(cat)}
                     className={`min-h-[38px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                       categoryFilter === cat
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-sky-600 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
                     }`}
                   >
@@ -541,8 +541,8 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       onClick={() => setActiveTool(app.builtInTool!)}
                       className={`flex min-h-[116px] flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all active:scale-[0.98] ${
                         isSelectedTool
-                          ? 'border-blue-500 bg-blue-500/10 dark:bg-blue-500/15'
-                          : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/8 dark:bg-[#090C12] dark:hover:border-white/20'
+                          ? 'border-sky-400 bg-sky-500/10 dark:bg-sky-500/14'
+                          : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-white/[0.08] dark:bg-[#06080D] dark:hover:border-white/20'
                       }`}
                     >
                       <div
@@ -566,7 +566,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                 return (
                   <div
                     key={app.id}
-                    className="group relative flex min-h-[116px] flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all hover:border-blue-500/40 dark:border-white/8 dark:bg-[#090C12] dark:hover:border-blue-500/40"
+                    className="group relative flex min-h-[116px] flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all hover:border-sky-400/40 dark:border-white/[0.08] dark:bg-[#06080D] dark:hover:border-sky-400/40"
                   >
                     {app.isCustom && (
                       <button
@@ -592,7 +592,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                           {getShortcutIcon(app)}
                         </div>
                         {!app.isCustom && (
-                          <ExternalLink className="h-4 w-4 text-slate-400 group-hover:text-blue-500" />
+                          <ExternalLink className="h-4 w-4 text-slate-400 group-hover:text-sky-500" />
                         )}
                       </div>
                       <div className="mt-3 w-full min-w-0">
@@ -611,7 +611,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
           </div>
 
           {/* Dedicated WhatsApp & Social Quick Hub */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
                 <MessageCircle className="h-5 w-5" />
@@ -632,14 +632,14 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                 value={waPhone}
                 onChange={(e) => setWaPhone(e.target.value)}
                 placeholder="Telefon (05XX... isteğe bağlı)"
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-4"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 dark:border-white/[0.08] dark:bg-[#06080D] sm:col-span-4"
               />
               <input
                 type="text"
                 value={waText}
                 onChange={(e) => setWaText(e.target.value)}
                 placeholder="Mesajınız..."
-                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-5"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 dark:border-white/[0.08] dark:bg-[#06080D] sm:col-span-5"
               />
               <button
                 type="submit"
@@ -664,7 +664,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
               )}
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/8">
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
               {[
                 { name: 'WhatsApp', pkg: 'com.whatsapp', url: 'https://web.whatsapp.com' },
                 { name: 'Instagram', pkg: 'com.instagram.android', url: 'https://www.instagram.com' },
@@ -677,7 +677,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                   key={soc.name}
                   type="button"
                   onClick={() => launchPhonePackageOrUrl(soc.pkg, soc.url, openAppsInEndcar, soc.name)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:border-blue-500/40 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-800 hover:border-sky-400/40 dark:border-white/[0.08] dark:bg-[#06080D] dark:text-slate-200"
                 >
                   <span>{soc.name}</span>
                   <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
@@ -689,14 +689,14 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
 
         {/* Right: Active Built-in Cockpit Tool */}
         <div className="lg:col-span-5">
-          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111620]">
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#0B0F17]/90">
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#06080D]">
               <button
                 type="button"
                 onClick={() => setActiveTool('drive-timer')}
                 className={`min-h-[40px] flex-1 rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTool === 'drive-timer'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-blue-600 dark:text-white'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-600 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -707,7 +707,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                 onClick={() => setActiveTool('fuel')}
                 className={`min-h-[40px] flex-1 rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTool === 'fuel'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-blue-600 dark:text-white'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-600 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -718,7 +718,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                 onClick={() => setActiveTool('notes')}
                 className={`min-h-[40px] flex-1 rounded-lg px-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTool === 'notes'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-blue-600 dark:text-white'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-600 dark:text-white'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -735,7 +735,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                   {formattedTimer}
                 </div>
                 {timerFinished && (
-                  <p className="mt-2 text-xs font-semibold text-blue-500">
+                  <p className="mt-2 text-xs font-semibold text-sky-500">
                     Süre doldu. İyi yolculuklar!
                   </p>
                 )}
@@ -761,7 +761,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       setTimerRunning((r) => !r);
                     }}
                     disabled={timerSeconds === 0}
-                    className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                    className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 text-sm font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
                   >
                     {timerRunning ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
                     <span>{timerRunning ? 'Duraklat' : 'Başlat'}</span>
@@ -770,7 +770,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                     type="button"
                     onClick={() => setPresetMinutes(15)}
                     aria-label="Sıfırla"
-                    className="flex min-h-[50px] min-w-[50px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+                    className="flex min-h-[50px] min-w-[50px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-white/[0.08] dark:text-slate-300 dark:hover:bg-white/10"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </button>
@@ -790,7 +790,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       min="0"
                       value={distanceKm}
                       onChange={(e) => setDistanceKm(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
                     />
                   </div>
                   <div>
@@ -803,7 +803,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       min="0"
                       value={consumption}
                       onChange={(e) => setConsumption(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
                     />
                   </div>
                   <div>
@@ -816,7 +816,7 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       min="0"
                       value={fuelPrice}
                       onChange={(e) => setFuelPrice(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
                     />
                   </div>
                   <div>
@@ -828,15 +828,15 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                       min="1"
                       value={passengers}
                       onChange={(e) => setPassengers(e.target.value)}
-                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono-tabular text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+                <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">Toplam Yakıt Maliyeti</p>
-                    <p className="mt-1 font-mono-tabular text-2xl font-bold text-blue-500">
+                    <p className="mt-1 font-mono-tabular text-2xl font-bold text-sky-500">
                       {totalCost.toFixed(0)} ₺
                     </p>
                   </div>
@@ -870,11 +870,11 @@ export const AppsLauncherView: React.FC<AppsLauncherViewProps> = ({
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder="Otopark katı, bakım km veya not ekle..."
-                    className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                    className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm outline-none focus:border-sky-400 dark:border-white/[0.08] dark:bg-[#06080D]"
                   />
                   <button
                     type="submit"
-                    className="min-h-[44px] rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 whitespace-nowrap"
+                    className="min-h-[44px] rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-500 whitespace-nowrap"
                   >
                     Ekle
                   </button>

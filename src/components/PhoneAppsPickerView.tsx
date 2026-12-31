@@ -101,11 +101,11 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
   const customCount = shortcuts.filter((s) => s.isCustom).length;
 
   return (
-    <div className="flex w-full max-w-full flex-col gap-3 overflow-x-hidden">
-      {/* Amber Info Strip matching Reference Screenshot */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/8 px-3.5 py-2.5 text-amber-700 dark:border-amber-400/30 dark:bg-[#19160E] dark:text-amber-300">
+    <div className="flex w-full max-w-full flex-col gap-3.5 overflow-x-hidden">
+      {/* Amber Info Strip */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/[0.08] px-4 py-3 text-amber-700 backdrop-blur-xl dark:text-amber-200">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Info className="h-4 w-4 shrink-0" />
+          <Info className="h-4 w-4 shrink-0 text-amber-400" />
           <p className="text-xs leading-snug">
             {deviceApps.length > 0
               ? `Telefonunuzdaki ${deviceApps.length} uygulama listelendi. Kalp simgesine dokunarak araç ekranına ekleyin.`
@@ -118,23 +118,23 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
           type="button"
           onClick={refreshApps}
           aria-label="Uygulama listesini yenile"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/25 hover:bg-amber-500/15"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/25 hover:bg-amber-500/15"
         >
           <RefreshCw className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {/* Section Header */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
           Araç ekranında görünecek uygulamaları seçin
         </p>
-        <span className="font-mono-tabular text-xs font-semibold text-amber-500">
+        <span className="font-mono-tabular rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-300">
           {customCount} seçili
         </span>
       </div>
 
-      {/* Rounded Search Input matching Reference Screenshot */}
+      {/* Search Input */}
       <div className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
@@ -142,12 +142,12 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Uygulama ara..."
-          className="min-h-[46px] w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none focus:border-amber-400 dark:border-white/10 dark:bg-[#11151E] dark:text-white"
+          className="endcar-input min-h-[48px] w-full rounded-2xl pl-11 pr-4 text-sm text-slate-900 outline-none dark:text-white"
         />
       </div>
 
-      {/* Installed Phone Apps List with Heart Selection Toggle */}
-      <div className="flex flex-col gap-2">
+      {/* Installed Phone Apps Grid */}
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {appCandidates.map((app) => {
           const existing = findExistingShortcut(app);
           const isSelected = Boolean(existing);
@@ -157,10 +157,10 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
               key={app.packageName || app.name}
               type="button"
               onClick={() => handleToggleApp(app)}
-              className={`flex min-h-[64px] w-full min-w-0 items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors active:scale-[0.99] ${
+              className={`flex min-h-[66px] w-full min-w-0 items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all active:scale-[0.99] ${
                 isSelected
-                  ? 'border-amber-400/40 bg-amber-500/8 dark:border-amber-400/35 dark:bg-[#191710]'
-                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-[#11151E]'
+                  ? 'border-amber-400/45 bg-amber-500/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'endcar-tile'
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -173,8 +173,8 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
                   />
                 ) : (
                   <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
-                    style={{ backgroundColor: app.accent || '#2563EB' }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-sm"
+                    style={{ backgroundColor: app.accent || '#0284C7' }}
                   >
                     {app.name.slice(0, 2).toUpperCase()}
                   </div>
@@ -184,7 +184,7 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
                   <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                     {app.name}
                   </p>
-                  <p className="truncate font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="font-mono-tabular truncate text-[11px] text-slate-500 dark:text-slate-400">
                     {app.packageName}
                   </p>
                 </div>
@@ -204,7 +204,7 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
         })}
 
         {appCandidates.length === 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#11151E] dark:text-slate-400">
+          <div className="endcar-panel rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400 sm:col-span-2">
             Aramanızla eşleşen uygulama bulunamadı.
           </div>
         )}
@@ -215,35 +215,35 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
         <button
           type="button"
           onClick={() => setShowCustomForm((v) => !v)}
-          className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:border-blue-500/40 dark:border-white/10 dark:bg-[#11151E] dark:text-slate-300"
+          className="endcar-tile flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-semibold text-slate-700 dark:text-slate-200"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 text-sky-400" />
           <span>Listede Yoksa Paket Adı veya Link Ekle</span>
         </button>
 
         {showCustomForm && (
           <form
             onSubmit={handleCreateCustom}
-            className="mt-2 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#11151E] sm:grid-cols-12"
+            className="endcar-panel mt-2.5 grid gap-2.5 rounded-2xl p-4 sm:grid-cols-12"
           >
             <input
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               placeholder="Uygulama adı (Örn: BluTV)"
-              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-4"
+              className="endcar-input min-h-[42px] rounded-xl px-3 text-xs outline-none sm:col-span-4"
             />
             <input
               type="text"
               value={customPkgOrUrl}
               onChange={(e) => setCustomPkgOrUrl(e.target.value)}
               placeholder="com.paket.adi veya https://..."
-              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] sm:col-span-4"
+              className="endcar-input min-h-[42px] rounded-xl px-3 text-xs outline-none sm:col-span-4"
             />
             <select
               value={customCategory}
               onChange={(e) => setCustomCategory(e.target.value as AppShortcut['category'])}
-              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs outline-none dark:border-white/10 dark:bg-[#090C12] sm:col-span-2"
+              className="endcar-input min-h-[42px] rounded-xl px-2.5 text-xs outline-none sm:col-span-2"
             >
               <option value="Sosyal">Sosyal</option>
               <option value="Müzik">Müzik</option>
@@ -253,7 +253,7 @@ export const PhoneAppsPickerView: React.FC<PhoneAppsPickerViewProps> = ({
             </select>
             <button
               type="submit"
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 sm:col-span-2"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 text-xs font-bold text-white hover:bg-sky-500 sm:col-span-2"
             >
               <Smartphone className="h-3.5 w-3.5" />
               <span>Ekle</span>

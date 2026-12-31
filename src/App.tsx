@@ -1001,7 +1001,7 @@ export default function App() {
   const isSpeedometer = activeTab === 'speedometer';
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F4F6F9] text-slate-900 transition-colors dark:bg-[#090C12] dark:text-slate-100">
+    <div className="endcar-canvas min-h-screen w-full max-w-full overflow-x-hidden text-slate-900 transition-colors dark:text-slate-100">
       {/* First-Launch Welcome Overlay */}
       {!profile.hasCompletedWelcome && (
         <WelcomeOverlay
@@ -1027,36 +1027,58 @@ export default function App() {
         />
       )}
 
-      {/* Layout Wrapper with Left OEM Rail on Large Car Displays */}
-      <div className="mx-auto flex w-full max-w-[1440px]">
+      {/* Layout Wrapper with Left OEM Smoked-Glass Rail on Large Car Displays */}
+      <div className="mx-auto flex w-full max-w-[1480px]">
         <aside
           aria-label="Araç menü çubuğu"
           className={
             isSpeedometer
               ? 'hidden'
-              : 'hidden w-[76px] shrink-0 flex-col items-center gap-1.5 border-r border-slate-200 bg-white/70 py-3 dark:border-white/8 dark:bg-[#0B0F17] lg:flex'
+              : 'sticky top-0 hidden h-screen w-[82px] shrink-0 flex-col items-center gap-1 border-r border-slate-200/80 bg-white/80 py-3.5 backdrop-blur-2xl dark:border-white/[0.07] dark:bg-[#060910]/88 lg:flex'
           }
         >
-          {oemRailItems.map(({ id, label, icon: Icon }) => {
-            const isActive = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => (id === 'speedometer' ? handleOpenSpeedometer() : navigateTo(id))}
-                className={`flex h-13 w-14 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                    : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
-                  {label}
-                </span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            onClick={() => navigateTo('cockpit')}
+            title="ENDCAR Kokpit"
+            aria-label="ENDCAR Ana Kokpit"
+            className="mb-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100/80 transition-all hover:border-sky-400/50 dark:border-white/10 dark:bg-white/[0.04]"
+          >
+            <img
+              src="/endcar-logo-transparent.png"
+              alt="ENDCAR"
+              className="h-7 w-7 object-contain drop-shadow-[0_2px_10px_rgba(56,189,248,0.45)]"
+            />
+          </button>
+
+          <div className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 pb-2">
+            {oemRailItems.map(({ id, label, icon: Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => (id === 'speedometer' ? handleOpenSpeedometer() : navigateTo(id))}
+                  className={`group relative flex h-[50px] w-full shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-500/14 text-sky-600 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] dark:bg-sky-400/14 dark:text-sky-300'
+                      : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100'
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-sky-500 shadow-[0_0_10px_rgba(56,189,248,0.8)] dark:bg-sky-400"
+                    />
+                  )}
+                  <Icon className="h-[17px] w-[17px]" />
+                  <span className="whitespace-nowrap text-[9.5px] font-semibold tracking-tight">
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </aside>
 
         {/* Main View Area */}
@@ -1064,45 +1086,50 @@ export default function App() {
           className={`min-w-0 flex-1 overflow-x-hidden ${
             isSpeedometer
               ? 'p-2 sm:p-3'
-              : 'px-3 pt-3 pb-24 sm:px-5 sm:pt-4'
+              : isCockpit
+                ? 'px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-28'
+                : 'px-3 pt-3 pb-24 sm:px-6 sm:pt-5 lg:pb-10'
           }`}
         >
-          {/* Persistent Sub-page Top Return Bar */}
+          {/* Persistent Sub-page Frosted Top Return Bar */}
           {!isCockpit && !isSpeedometer && (
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#11151E]">
+            <div className="endcar-panel mb-4 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4">
               <button
                 type="button"
                 onClick={handleBackAction}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-800 hover:bg-slate-200 dark:bg-white/8 dark:text-white dark:hover:bg-white/15"
+                className="endcar-icon-well inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 text-xs font-semibold text-slate-800 transition-colors hover:border-sky-400/40 hover:text-sky-600 dark:text-slate-100 dark:hover:text-sky-300"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>Geri</span>
               </button>
 
-              <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+              <span className="font-display truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
                 {TAB_LABELS[activeTab]}
               </span>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setAssistantModalOpen(true)}
                   aria-label="Endam Asistan"
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-all ${
                     voice.isListening
-                      ? 'border-amber-400 bg-amber-500 text-white'
-                      : 'border-amber-500/35 bg-amber-500/10 text-amber-500'
+                      ? 'border-amber-400 bg-amber-500 text-white shadow-[0_0_18px_rgba(245,158,11,0.5)]'
+                      : 'border-amber-500/35 bg-amber-500/12 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300'
                   }`}
                 >
+                  {voice.isListening && (
+                    <span className="endcar-voice-ring pointer-events-none absolute inset-0 rounded-xl border border-amber-400" />
+                  )}
                   <Mic className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => navigateTo('cockpit')}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white shadow-[0_4px_16px_-4px_rgba(14,165,233,0.65)] transition-all hover:bg-sky-500 active:scale-[0.98]"
                 >
                   <Home className="h-4 w-4" />
-                  <span>Kokpit</span>
+                  <span className="hidden sm:inline">Kokpit</span>
                 </button>
               </div>
             </div>
@@ -1110,7 +1137,7 @@ export default function App() {
 
           {/* Update Available Notification Banner */}
           {availableUpdate?.hasUpdate && !updateBannerDismissed && !(activeTab === 'settings' && settingsCategory === 'update') && (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:text-sm">
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 backdrop-blur-xl dark:text-emerald-300 sm:text-sm">
               <button
                 type="button"
                 onClick={() => {
@@ -1134,34 +1161,44 @@ export default function App() {
 
           {/* Toast Notification Banner */}
           {welcomeBanner && (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-blue-600/12 px-3.5 py-2.5 text-xs font-medium text-blue-600 dark:text-blue-300 sm:text-sm">
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/12 px-4 py-2.5 text-xs font-medium text-sky-700 backdrop-blur-xl dark:text-sky-200 sm:text-sm">
               <span className="min-w-0 flex-1">{welcomeBanner}</span>
               <button
                 type="button"
                 onClick={() => setWelcomeBanner(null)}
                 aria-label="Bildirimi kapat"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-blue-500/15"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-sky-500/15"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          {/* Compact Background Radio Strip when browsing other tabs */}
+          {/* Compact Background Radio Capsule with Animated Waveform */}
           {audio.currentStation && activeTab !== 'radio' && (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/10 px-3.5 py-2">
+            <div className="endcar-panel mb-3 flex items-center justify-between gap-3 rounded-2xl border-sky-500/25 px-3.5 py-2">
               <button
                 type="button"
                 onClick={() => navigateTo('radio')}
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
-                <RadioIcon className="h-4 w-4 shrink-0 text-blue-500" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/14 text-amber-500 dark:text-amber-300">
+                  {audio.isPlaying ? (
+                    <span className="flex h-3.5 items-end gap-[2px]" aria-hidden="true">
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '0ms' }} />
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '200ms' }} />
+                      <span className="endcar-eq-bar h-3.5 w-[2.5px] rounded-full bg-current" style={{ animationDelay: '400ms' }} />
+                    </span>
+                  ) : (
+                    <RadioIcon className="h-4 w-4" />
+                  )}
+                </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
+                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-sm">
                     {audio.currentStation.name}
                   </p>
-                  <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                    {audio.isPlaying ? 'Çalıyor' : 'Duraklatıldı'} · Radyoya geç
+                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    {audio.isPlaying ? 'Canlı Çalıyor' : 'Duraklatıldı'} · Radyo konsoluna geç
                   </p>
                 </div>
               </button>
@@ -1169,7 +1206,7 @@ export default function App() {
                 type="button"
                 onClick={audio.togglePlay}
                 aria-label={audio.isPlaying ? 'Radyoyu duraklat' : 'Radyoyu çal'}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white shadow-[0_4px_14px_-4px_rgba(14,165,233,0.7)] transition-all hover:bg-sky-500 active:scale-95"
               >
                 {audio.isPlaying ? (
                   <Pause className="h-4 w-4 fill-current" />
@@ -1180,6 +1217,7 @@ export default function App() {
             </div>
           )}
 
+          <div key={activeTab} className="endcar-enter">
           {activeTab === 'cockpit' && (
             <CockpitHomeView
               driverName={profile.driverName}
@@ -1356,27 +1394,28 @@ export default function App() {
               onResetAll={handleResetAll}
             />
           )}
+          </div>
         </main>
       </div>
 
-      {/* Persistent Bottom [Sayfa Adı] [🏠 Kokpit] Bar on Every Sub-view (except full-screen speedometer) */}
+      {/* Mobile-only Floating Bottom Return Bar on Sub-views (desktop uses left OEM rail + top bar) */}
       {!isCockpit && !isSpeedometer && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 px-3 py-2.5 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0F17]/95 lg:pl-[92px]">
-          <div className="mx-auto flex max-w-[1440px] items-center gap-2.5">
+        <div className="fixed bottom-3 left-3 right-3 z-30 lg:hidden">
+          <div className="endcar-dock mx-auto flex max-w-lg items-center gap-2 rounded-full p-1.5">
             <button
               type="button"
               onClick={handleBackAction}
-              className="flex min-h-[46px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 text-left text-sm font-bold text-slate-900 transition-colors hover:border-blue-500/40 dark:border-white/12 dark:bg-[#141822] dark:text-white"
+              className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-slate-100/80 px-4 text-left text-sm font-bold text-slate-900 transition-colors hover:bg-slate-200/80 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.1]"
             >
               <span className="flex min-w-0 items-center gap-2">
-                <ArrowLeft className="h-4 w-4 shrink-0 text-slate-400" />
+                <ArrowLeft className="h-4 w-4 shrink-0 text-sky-500 dark:text-sky-400" />
                 <span className="truncate">
                   {activeTab === 'settings' && settingsCategory !== 'root'
                     ? 'Ayarlar listesine dön'
                     : TAB_LABELS[activeTab]}
                 </span>
               </span>
-              <span className="shrink-0 text-[11px] font-medium text-slate-400">Geri</span>
+              <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400">Geri</span>
             </button>
 
             <button
@@ -1384,7 +1423,7 @@ export default function App() {
               onClick={() => navigateTo('cockpit')}
               aria-label="Ana Kokpite Dön"
               title="Kokpit"
-              className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-800 transition-colors hover:border-blue-500 hover:text-blue-500 dark:border-white/12 dark:bg-[#141822] dark:text-white"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-sky-600 text-white shadow-[0_4px_14px_-4px_rgba(14,165,233,0.7)] transition-all hover:bg-sky-500 active:scale-95"
             >
               <Home className="h-5 w-5" />
             </button>

@@ -238,19 +238,19 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
   return (
     <div className="flex w-full max-w-full flex-col gap-4 overflow-x-hidden">
       {/* Top Bar: Map Provider Selector + Instant Park Ettim / Arabam Nerede Actions */}
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620] lg:grid-cols-12">
-        <div className="flex flex-col gap-1 lg:col-span-5">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+      <div className="endcar-panel grid gap-3 rounded-[24px] p-4 lg:grid-cols-12">
+        <div className="flex flex-col gap-1.5 lg:col-span-5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
             Varsayılan Harita Uygulaması
           </span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-[#090C12]">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-black/40">
             <button
               type="button"
               onClick={() => onChangeMapProvider('google')}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${
+              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-all ${
                 preferredMapApp === 'google'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-sky-600 text-white shadow-[0_4px_14px_-4px_rgba(14,165,233,0.7)]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               <Navigation className="h-3.5 w-3.5 shrink-0" />
@@ -259,10 +259,10 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
             <button
               type="button"
               onClick={() => onChangeMapProvider('yandex')}
-              className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors ${
+              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-all ${
                 preferredMapApp === 'yandex'
-                  ? 'bg-red-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-rose-600 text-white shadow-[0_4px_14px_-4px_rgba(225,29,72,0.7)]'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               <Compass className="h-3.5 w-3.5 shrink-0" />
@@ -275,7 +275,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
           <button
             type="button"
             onClick={handleMarkCurrentSpot}
-            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white transition-colors hover:bg-blue-700 active:scale-[0.98] sm:text-sm"
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 text-xs font-bold text-slate-950 shadow-[0_6px_20px_-6px_rgba(245,158,11,0.65)] transition-all hover:bg-amber-400 active:scale-[0.98] sm:text-sm"
           >
             <ParkingSquare className="h-4 w-4 shrink-0" />
             <span className="truncate">Park Ettim</span>
@@ -284,7 +284,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
           <button
             type="button"
             onClick={handleWhereIsMyCar}
-            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] sm:text-sm"
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-[0_6px_20px_-6px_rgba(16,185,129,0.65)] transition-all hover:bg-emerald-500 active:scale-[0.98] sm:text-sm"
           >
             <MapPin className="h-4 w-4 shrink-0" />
             <span className="truncate">Arabam Nerede</span>
@@ -293,20 +293,20 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
       </div>
 
       {statusFeedback && (
-        <p className="rounded-xl border border-blue-500/25 bg-blue-500/10 px-3.5 py-2 text-xs font-medium text-blue-500">
+        <p className="rounded-xl border border-sky-500/30 bg-sky-500/12 px-4 py-2.5 text-xs font-semibold text-sky-600 dark:text-sky-300">
           {statusFeedback}
         </p>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-4 lg:grid-cols-12">
         {/* Map Canvas */}
         <div className="min-w-0 lg:col-span-8">
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10">
+          <div className="relative overflow-hidden rounded-[24px] border border-slate-200/80 bg-[#05070B] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.8)] dark:border-white/[0.1]">
             <div ref={mapContainerRef} className="h-[340px] w-full sm:h-[460px]" />
 
             <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex items-start justify-between gap-2">
-              <div className="pointer-events-auto min-w-0 max-w-[68%] rounded-xl border border-white/15 bg-[#090C12]/85 px-3 py-2 text-xs text-white backdrop-blur-md">
-                <p className="truncate font-semibold">ENDCAR Harita &amp; Konum</p>
+              <div className="pointer-events-auto min-w-0 max-w-[68%] rounded-xl border border-white/15 bg-[#05080F]/85 px-3.5 py-2 text-xs text-white backdrop-blur-xl">
+                <p className="font-display truncate font-bold">ENDCAR Harita &amp; Konum</p>
                 <p className="mt-0.5 truncate text-[11px] text-slate-300">
                   {gpsStatus}
                   {speedKmh !== null ? ` · ${speedKmh} km/s` : ''}
@@ -317,9 +317,9 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                 type="button"
                 onClick={requestGpsFix}
                 aria-label="Konumuma odaklan"
-                className="pointer-events-auto flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#090C12]/90 px-3 text-xs font-semibold text-white backdrop-blur-md hover:bg-blue-600"
+                className="pointer-events-auto flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#05080F]/88 px-3.5 text-xs font-semibold text-white backdrop-blur-xl transition-colors hover:border-sky-400/50 hover:bg-sky-600"
               >
-                <LocateFixed className="h-4 w-4 text-blue-400" />
+                <LocateFixed className="h-4 w-4 text-sky-400" />
                 <span>Konumum</span>
               </button>
             </div>
@@ -328,8 +328,8 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
 
         {/* Parking Notes & Quick Nav */}
         <div className="min-w-0 space-y-4 lg:col-span-4">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+          <section className="endcar-panel rounded-[24px] p-4 sm:p-5">
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">
               Park Detayları
             </h2>
 
@@ -339,29 +339,29 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                 value={floorInput}
                 onChange={(e) => setFloorInput(e.target.value)}
                 placeholder="Kat / Kolon (Örn: -2. Kat, B-14)"
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                className="endcar-input min-h-[44px] w-full rounded-xl px-3.5 text-sm outline-none"
               />
               <input
                 type="text"
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
                 placeholder="Park notu (Örn: Kuzey çıkışı yanı)"
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12]"
+                className="endcar-input min-h-[44px] w-full rounded-xl px-3.5 text-sm outline-none"
               />
             </div>
 
             {parkingSpot ? (
-              <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
+              <div className="mt-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-emerald-500">
+                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-300">
                       Kayıtlı Park · {parkingSpot.savedAt}
                     </p>
                     <p className="mt-1 truncate text-sm font-semibold text-slate-900 dark:text-white">
                       {parkingSpot.floor ? `${parkingSpot.floor} · ` : ''}
                       {parkingSpot.note}
                     </p>
-                    <p className="mt-1 font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="font-mono-tabular mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                       {parkingSpot.lat.toFixed(5)}, {parkingSpot.lng.toFixed(5)}
                       {distanceToCar !== null ? ` · ${formatDistanceLabel(distanceToCar)}` : ''}
                     </p>
@@ -370,7 +370,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                     type="button"
                     onClick={onClearParkingSpot}
                     aria-label="Park kaydını sil"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-red-500"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-rose-500"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -382,7 +382,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                     onClick={() =>
                       openMapNavigation('google', parkingSpot.lat, parkingSpot.lng, 'walking')
                     }
-                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 text-[11px] font-semibold text-white"
+                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-2 text-[11px] font-bold text-white hover:bg-sky-500"
                   >
                     <span>Google’da Aç</span>
                     <ExternalLink className="h-3 w-3" />
@@ -392,7 +392,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                     onClick={() =>
                       openMapNavigation('yandex', parkingSpot.lat, parkingSpot.lng, 'walking')
                     }
-                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-red-600 px-2 text-[11px] font-semibold text-white"
+                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2 text-[11px] font-bold text-white hover:bg-rose-500"
                   >
                     <span>Yandex’te Aç</span>
                     <ExternalLink className="h-3 w-3" />
@@ -400,29 +400,29 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
                 </div>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 Aracınızı park ettiğinizde yukarıdan &ldquo;Park Ettim&rdquo; butonuna basın.
               </p>
             )}
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#111620]">
-            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+          <section className="endcar-panel rounded-[24px] p-4 sm:p-5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
               Seçili Haritada Hızlı Aç ({preferredMapApp === 'yandex' ? 'Yandex' : 'Google'})
             </h3>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => openMapHomeOrSearch(preferredMapApp)}
-                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+                className="endcar-tile flex min-h-[48px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                <Navigation className="h-4 w-4 shrink-0 text-blue-500" />
+                <Navigation className="h-4 w-4 shrink-0 text-sky-500" />
                 <span className="truncate">Haritayı Aç</span>
               </button>
               <button
                 type="button"
                 onClick={() => openMapHomeOrSearch(preferredMapApp, 'akaryakıt istasyonu')}
-                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+                className="endcar-tile flex min-h-[48px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
                 <Fuel className="h-4 w-4 shrink-0 text-amber-500" />
                 <span className="truncate">Yakıt</span>
@@ -430,7 +430,7 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
               <button
                 type="button"
                 onClick={() => openMapHomeOrSearch(preferredMapApp, 'elektrikli araç şarj')}
-                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+                className="endcar-tile flex min-h-[48px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
                 <Zap className="h-4 w-4 shrink-0 text-emerald-500" />
                 <span className="truncate">Şarj</span>
@@ -438,9 +438,9 @@ export const MapParkingView: React.FC<MapParkingViewProps> = ({
               <button
                 type="button"
                 onClick={() => openMapHomeOrSearch(preferredMapApp, 'otopark')}
-                className="flex min-h-[46px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 dark:border-white/8 dark:bg-[#090C12] dark:text-slate-100"
+                className="endcar-tile flex min-h-[48px] items-center gap-2 rounded-xl px-3 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                <ParkingSquare className="h-4 w-4 shrink-0 text-indigo-500" />
+                <ParkingSquare className="h-4 w-4 shrink-0 text-sky-400" />
                 <span className="truncate">Otopark</span>
               </button>
             </div>

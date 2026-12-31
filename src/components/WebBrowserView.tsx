@@ -142,7 +142,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
       {/* Address Bar & Controls */}
       <form
         onSubmit={handleSubmit}
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#111620]"
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#0B0F17]/90"
       >
         <div className="relative min-w-0 flex-1 basis-[200px]">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -151,13 +151,13 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
             value={addressInput}
             onChange={(e) => setAddressInput(e.target.value)}
             placeholder="Web adresi (https://...) veya Google araması yazın"
-            className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-100"
+            className="endcar-input min-h-[46px] w-full rounded-xl pl-10 pr-3 text-sm text-slate-900 outline-none dark:text-slate-100"
           />
         </div>
 
         <button
           type="submit"
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700"
+          className="inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white shadow-[0_6px_18px_-6px_rgba(14,165,233,0.7)] hover:bg-sky-500"
         >
           <Globe className="h-4 w-4" />
           <span>Git</span>
@@ -167,7 +167,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
           type="button"
           onClick={() => setIframeKey((k) => k + 1)}
           aria-label="Sayfayı yenile"
-          className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-500/40 dark:border-white/10 dark:bg-[#090C12] dark:text-slate-200"
+          className="endcar-icon-well flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl text-slate-700 hover:border-sky-400/40 dark:text-slate-200"
         >
           <RefreshCw className="h-4 w-4" />
         </button>
@@ -175,7 +175,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
         <button
           type="button"
           onClick={handleSaveAsShortcut}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/12 px-3 text-xs font-bold text-blue-600 hover:bg-blue-500/20 dark:text-blue-400"
+          className="inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/12 px-3.5 text-xs font-bold text-sky-600 hover:bg-sky-500/20 dark:text-sky-300"
         >
           <BookmarkPlus className="h-4 w-4" />
           <span>Kokpite Ekle</span>
@@ -190,7 +190,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
               setIsFullscreen(true);
             }
           }}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white dark:bg-white/12"
+          className="endcar-icon-well inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold text-slate-900 hover:border-sky-400/40 dark:text-white"
         >
           <Maximize2 className="h-4 w-4" />
           <span>Tam Ekran</span>
@@ -198,9 +198,9 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
       </form>
 
       {/* Screen-Fit Scale Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#111620]">
+      <div className="endcar-panel flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          <ZoomIn className="h-4 w-4 text-blue-500" />
+          <ZoomIn className="h-4 w-4 text-sky-400" />
           <span>Sayfa Sığdırma:</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -223,10 +223,10 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
                   onToggleWebFitMode();
                 }
               }}
-              className={`min-h-[34px] rounded-xl px-2.5 text-[11px] font-bold transition-colors ${
+              className={`min-h-[34px] rounded-xl px-3 text-[11px] font-bold transition-all ${
                 zoomPreset === opt.value
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-700 dark:bg-white/8 dark:text-slate-300'
+                  ? 'bg-sky-600 text-white shadow-[0_4px_14px_-4px_rgba(14,165,233,0.65)]'
+                  : 'endcar-icon-well text-slate-700 dark:text-slate-300'
               }`}
             >
               {opt.label}
@@ -236,22 +236,22 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
       </div>
 
       {savedNotice && (
-        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
           {savedNotice}
         </p>
       )}
 
       {/* Quick Web Bookmarks */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {QUICK_BOOKMARKS.map((bm) => (
           <button
             key={bm.name}
             type="button"
             onClick={() => navigateToUrl(bm.url, bm.name)}
-            className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition-colors hover:border-blue-500/40 dark:border-white/10 dark:bg-[#111620]"
+            className="endcar-tile flex items-center gap-2.5 rounded-2xl p-3 text-left"
           >
             <div
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
               style={{ backgroundColor: bm.accent }}
             >
               <Globe className="h-4 w-4" />
@@ -264,22 +264,22 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
         ))}
       </div>
 
-      {/* Embedded Web Viewport Inside ENDCAR (Scaled cleanly so nothing clips outside screen) */}
+      {/* Embedded Web Viewport Inside ENDCAR */}
       <div
         className={
           isFullscreen
-            ? 'fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-[#090C12]'
-            : 'relative w-full max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-[#090C12] dark:border-white/10'
+            ? 'fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-[#05070B]'
+            : 'relative w-full max-w-full overflow-hidden rounded-[24px] border border-slate-200/80 bg-[#05070B] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.85)] dark:border-white/[0.1]'
         }
       >
         {isFullscreen && (
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#101520] px-4 py-2.5 text-white">
-            <span className="truncate text-xs font-bold">{currentTitle}</span>
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#090D15] px-4 py-2.5 text-white">
+            <span className="font-display truncate text-xs font-bold">{currentTitle}</span>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setZoomPreset((z) => (z === 'fit' ? 1 : 'fit'))}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-blue-600/80 px-3 text-xs font-semibold text-white"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-sky-600/85 px-3 text-xs font-semibold text-white"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
                 <span>{zoomPreset === 'fit' ? 'Normal' : 'Sığdır'}</span>
@@ -287,7 +287,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(false)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-semibold text-white"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/10 px-3 text-xs font-semibold text-white"
               >
                 <Minimize2 className="h-4 w-4" />
                 <span>Küçült</span>
@@ -296,7 +296,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
                 type="button"
                 onClick={() => setIsFullscreen(false)}
                 aria-label="Kapat"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/10 text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -325,7 +325,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#101520] px-3 py-2 text-[11px] text-slate-300">
+        <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] bg-[#090D15] px-3.5 py-2.5 text-[11px] text-slate-300">
           <span className="truncate">
             ENDCAR Dahili Web ({Math.round(effectiveScale * 100)}%) · {currentUrl}
           </span>
@@ -333,7 +333,7 @@ export const WebBrowserView: React.FC<WebBrowserViewProps> = ({
             href={currentUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-400 hover:text-blue-300"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-sky-400 hover:text-sky-300"
           >
             <span>Harici</span>
             <ExternalLink className="h-3 w-3" />

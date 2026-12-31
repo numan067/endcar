@@ -179,23 +179,28 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
   return (
     <div
       ref={rootRef}
-      className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-full flex-col gap-2.5 overflow-hidden rounded-2xl bg-[#070A10] p-2.5 text-white sm:p-3.5"
+      className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-full flex-col gap-3 overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#04060A] p-3 text-white shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] sm:p-4"
     >
       {/* Minimal Top HUD Strip */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onReturnCockpit}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/8 px-3 text-xs font-bold text-white transition-colors hover:bg-white/15"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:border-sky-400/40 hover:bg-white/[0.1]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 text-sky-400" />
           <span>Kokpit</span>
         </button>
 
-        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-300">
+        <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs text-slate-300">
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              gpsActive ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+            }`}
+          />
           <span className="truncate font-semibold">{gpsStatusText}</span>
           {accuracyMeters !== null && (
-            <span className="hidden text-slate-500 sm:inline">· Gerçek GPS hızı</span>
+            <span className="hidden text-slate-500 sm:inline">· ±{Math.round(accuracyMeters)}m GPS</span>
           )}
         </div>
 
@@ -205,7 +210,7 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
             onClick={resetTrip}
             aria-label="Yolculuk sayacını sıfırla"
             title="Sayacı Sıfırla"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/6 text-slate-300 hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-300 transition-colors hover:border-sky-400/40 hover:text-white"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
@@ -214,7 +219,7 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
             onClick={toggleBrowserFullscreen}
             aria-label={isBrowserFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
             title="Tam Ekran"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/6 text-slate-300 hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-300 transition-colors hover:border-sky-400/40 hover:text-white"
           >
             {isBrowserFullscreen ? (
               <Minimize2 className="h-4 w-4" />
@@ -225,19 +230,36 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split Dashboard: Giant Speedometer Gauge + Live Map Side-by-Side on Car Display */}
+      {/* Main Split Dashboard: Precision Speedometer Cluster + Live Map Side-by-Side */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
-        {/* Left: Giant Automotive Speedometer Cluster */}
-        <div className="flex flex-col items-center justify-between rounded-2xl border border-white/10 bg-gradient-to-b from-[#121926] to-[#0B0F17] p-3 md:col-span-5 md:p-4">
-          <div className="relative flex w-full max-w-[280px] flex-1 items-center justify-center">
-            <svg viewBox="0 0 240 220" className="h-full max-h-[250px] w-full overflow-visible">
+        {/* Left: Luxury Obsidian Speedometer Cluster */}
+        <div className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-[radial-gradient(ellipse_at_50%_35%,#101929_0%,#070A11_70%,#04060A_100%)] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] md:col-span-5 md:p-5">
+          <div className="relative flex w-full max-w-[300px] flex-1 items-center justify-center">
+            <svg viewBox="0 0 240 225" className="h-full max-h-[280px] w-full overflow-visible">
               <defs>
                 <linearGradient id="endcarSpeedArc" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#3B82F6" />
-                  <stop offset="65%" stopColor="#06B6D4" />
+                  <stop offset="0%" stopColor="#0EA5E9" />
+                  <stop offset="55%" stopColor="#38BDF8" />
                   <stop offset="100%" stopColor={isHighSpeed ? '#EF4444' : '#F59E0B'} />
                 </linearGradient>
+                <filter id="endcarNeedleGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
               </defs>
+
+              {/* Outer Machined Bezel Ring */}
+              <circle
+                cx="120"
+                cy="120"
+                r="107"
+                fill="none"
+                stroke="rgba(255,255,255,0.05)"
+                strokeWidth="1"
+              />
 
               {/* Background Track Arc */}
               <circle
@@ -245,8 +267,8 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                 cy="120"
                 r={radius}
                 fill="none"
-                stroke="rgba(255,255,255,0.09)"
-                strokeWidth="12"
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="11"
                 strokeLinecap="round"
                 strokeDasharray={`${arcLength} ${circumference}`}
                 transform="rotate(150 120 120)"
@@ -259,7 +281,7 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                 r={radius}
                 fill="none"
                 stroke="url(#endcarSpeedArc)"
-                strokeWidth="12"
+                strokeWidth="11"
                 strokeLinecap="round"
                 strokeDasharray={`${activeArcLength} ${circumference}`}
                 transform="rotate(150 120 120)"
@@ -270,12 +292,12 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
               {tickValues.map((val) => {
                 const tickDeg = startAngle + (val / MAX_DIAL_SPEED) * sweepAngle;
                 const rad = (tickDeg * Math.PI) / 180;
-                const x1 = 120 + Math.cos(rad) * 78;
-                const y1 = 120 + Math.sin(rad) * 78;
+                const x1 = 120 + Math.cos(rad) * 77;
+                const y1 = 120 + Math.sin(rad) * 77;
                 const x2 = 120 + Math.cos(rad) * 85;
                 const y2 = 120 + Math.sin(rad) * 85;
-                const tx = 120 + Math.cos(rad) * 65;
-                const ty = 120 + Math.sin(rad) * 65;
+                const tx = 120 + Math.cos(rad) * 64;
+                const ty = 120 + Math.sin(rad) * 64;
                 const isMajor = val % 40 === 0;
                 return (
                   <g key={val}>
@@ -284,7 +306,7 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      stroke={val >= 140 ? 'rgba(248,113,113,0.75)' : 'rgba(255,255,255,0.35)'}
+                      stroke={val >= 160 ? 'rgba(248,113,113,0.75)' : isMajor ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.2)'}
                       strokeWidth={isMajor ? 2 : 1}
                     />
                     {isMajor && (
@@ -292,9 +314,10 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                         x={tx}
                         y={ty + 3}
                         textAnchor="middle"
-                        fill="rgba(203,213,225,0.72)"
-                        fontSize="9.5"
+                        fill="rgba(226,232,240,0.72)"
+                        fontSize="9"
                         fontWeight="600"
+                        fontFamily="JetBrains Mono, monospace"
                       >
                         {val}
                       </text>
@@ -303,48 +326,65 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                 );
               })}
 
-              {/* Precision Needle */}
+              {/* Precision Illuminated Needle */}
               <g
                 transform={`rotate(${needleAngle + 90} 120 120)`}
                 style={{ transition: 'transform 180ms ease-out' }}
+                filter="url(#endcarNeedleGlow)"
               >
-                <polygon points="118,120 120,40 122,120" fill="#F59E0B" opacity="0.92" />
-                <circle cx="120" cy="120" r="6" fill="#F59E0B" />
+                <polygon
+                  points="118.4,120 120,38 121.6,120"
+                  fill={isHighSpeed ? '#EF4444' : '#F59E0B'}
+                />
+                <circle cx="120" cy="120" r="7" fill="#0B0F17" stroke={isHighSpeed ? '#EF4444' : '#F59E0B'} strokeWidth="2.5" />
+                <circle cx="120" cy="120" r="2.2" fill="#F8FAFC" />
               </g>
             </svg>
 
             {/* Giant Center Digital Readout */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-6">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-10">
               <span
-                className={`font-mono-tabular text-5xl font-extrabold leading-none tracking-tight sm:text-6xl ${
+                className={`font-display tabular-nums text-[56px] font-bold leading-none tracking-[-0.04em] sm:text-[66px] ${
                   isHighSpeed ? 'text-red-400' : 'text-white'
                 }`}
               >
                 {speedKmh}
               </span>
-              <span className="mt-1 text-xs font-semibold tracking-wide text-slate-400">
+              <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
                 km/s
               </span>
             </div>
           </div>
 
-          {/* Unboxed Tabular Trip Metrics */}
-          <div className="mt-1 grid w-full grid-cols-3 gap-2 border-t border-white/10 pt-2.5 text-center">
+          {/* Refined Telemetry Readout Strip */}
+          <div className="mt-2 grid w-full grid-cols-3 gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
             <div>
-              <p className="text-[10px] text-slate-400">Maksimum</p>
-              <p className="font-mono-tabular text-sm font-bold text-white sm:text-base">
-                {maxSpeedKmh} km/s
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
+                Maksimum
+              </p>
+              <p className="font-mono-tabular mt-0.5 text-sm font-bold text-white sm:text-base">
+                {maxSpeedKmh}
+                <span className="ml-0.5 text-[10px] font-normal text-slate-400">km/s</span>
+              </p>
+            </div>
+            <div className="border-x border-white/[0.08]">
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
+                Mesafe
+              </p>
+              <p className="font-mono-tabular mt-0.5 text-sm font-bold text-white sm:text-base">
+                {tripKm}
+                <span className="ml-0.5 text-[10px] font-normal text-slate-400">km</span>
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-400">Mesafe</p>
-              <p className="font-mono-tabular text-sm font-bold text-white sm:text-base">
-                {tripKm} km
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
+                Sinyal
               </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-400">Durum</p>
-              <p className="truncate text-sm font-bold text-emerald-400 sm:text-base">
+              <p
+                className={`mt-0.5 truncate text-sm font-bold sm:text-base ${
+                  gpsActive ? 'text-emerald-400' : 'text-amber-400'
+                }`}
+              >
                 {gpsActive ? 'Aktif' : 'Aranıyor'}
               </p>
             </div>
@@ -352,15 +392,17 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
         </div>
 
         {/* Right: Full-Height Live Vehicle Map */}
-        <div className="relative min-h-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#0B0F17] md:col-span-7 md:min-h-0">
-          <div ref={mapContainerRef} className="h-full min-h-[280px] w-full" />
+        <div className="relative min-h-[300px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#070A10] md:col-span-7 md:min-h-0">
+          <div ref={mapContainerRef} className="h-full min-h-[300px] w-full" />
 
           {/* Floating Speed HUD Badge on Map */}
-          <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 rounded-xl border border-white/15 bg-[#090C12]/85 px-3 py-2 backdrop-blur-md">
-            <span className="font-mono-tabular text-2xl font-extrabold leading-none text-white">
+          <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-baseline gap-1.5 rounded-xl border border-white/15 bg-[#05080F]/82 px-3.5 py-2 backdrop-blur-xl">
+            <span className="font-display tabular-nums text-2xl font-bold leading-none text-white">
               {speedKmh}
             </span>
-            <span className="text-[11px] font-semibold text-slate-300">km/s</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+              km/s
+            </span>
           </div>
 
           {/* Right Map Quick Actions */}
@@ -373,10 +415,10 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
                   mapRef.current.setView(coords, 16, { animate: true });
                 }
               }}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold backdrop-blur-md ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold backdrop-blur-xl transition-all ${
                 followVehicle
-                  ? 'border-blue-400/50 bg-blue-600/90 text-white'
-                  : 'border-white/15 bg-[#090C12]/85 text-slate-200'
+                  ? 'border-sky-400/50 bg-sky-600/90 text-white shadow-[0_4px_14px_rgba(14,165,233,0.45)]'
+                  : 'border-white/15 bg-[#05080F]/82 text-slate-200 hover:border-sky-400/40'
               }`}
             >
               <LocateFixed className="h-4 w-4" />
@@ -389,7 +431,7 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
             <button
               type="button"
               onClick={onParkHereQuick}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-600/90 px-3.5 text-xs font-bold text-white shadow-lg backdrop-blur-md hover:bg-emerald-500"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-600/90 px-4 text-xs font-bold text-white shadow-lg backdrop-blur-xl transition-colors hover:bg-emerald-500"
             >
               <ParkingSquare className="h-4 w-4" />
               <span>Park Ettim</span>
@@ -398,12 +440,12 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
             <button
               type="button"
               onClick={() => openMapHomeOrSearch(preferredMapApp)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#090C12]/90 px-3.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md hover:bg-blue-600"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#05080F]/88 px-4 text-xs font-semibold text-white shadow-lg backdrop-blur-xl transition-colors hover:border-sky-400/45 hover:bg-sky-600/90"
             >
               {preferredMapApp === 'yandex' ? (
-                <Compass className="h-4 w-4 text-red-400" />
+                <Compass className="h-4 w-4 text-rose-400" />
               ) : (
-                <Navigation className="h-4 w-4 text-blue-400" />
+                <Navigation className="h-4 w-4 text-sky-400" />
               )}
               <span>{preferredMapApp === 'yandex' ? 'Yandex Harita Aç' : 'Google Harita Aç'}</span>
             </button>
