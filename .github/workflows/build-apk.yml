@@ -936,20 +936,20 @@ jobs:
                 if (overlayWrapper == null) {
                   overlayWrapper = new LinearLayout(context);
                   overlayWrapper.setOrientation(LinearLayout.VERTICAL);
-                  overlayWrapper.setBackgroundColor(Color.parseColor("#090C12"));
+                  overlayWrapper.setBackgroundColor(Color.parseColor("#05070B"));
                   overlayWrapper.setFitsSystemWindows(true);
 
                   LinearLayout topBar = new LinearLayout(context);
                   topBar.setOrientation(LinearLayout.HORIZONTAL);
                   topBar.setGravity(Gravity.CENTER_VERTICAL);
-                  topBar.setBackgroundColor(Color.parseColor("#101520"));
+                  topBar.setBackgroundColor(Color.parseColor("#090D15"));
                   topBar.setPadding(20, 14, 20, 14);
 
-                  TextView kokpitBtn = createBarButton("← Kokpit", Color.parseColor("#2563EB"), Color.parseColor("#8060A5FA"));
+                  TextView kokpitBtn = createBarButton("← Kokpit", Color.parseColor("#0284C7"), Color.parseColor("#8038BDF8"));
                   kokpitBtn.setOnClickListener(v -> closeFullWebPage());
                   topBar.addView(kokpitBtn);
 
-                  TextView backBtn = createBarButton("Geri", Color.parseColor("#1E293B"), Color.parseColor("#40FFFFFF"));
+                  TextView backBtn = createBarButton("Geri", Color.parseColor("#111722"), Color.parseColor("#35FFFFFF"));
                   LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   backLp.setMargins(12, 0, 0, 0);
                   backBtn.setOnClickListener(v -> {
@@ -962,13 +962,23 @@ jobs:
                   View spacer = new View(context);
                   topBar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
+                  TextView openAppBtn = createBarButton("Uygulamada Aç", Color.parseColor("#B45309"), Color.parseColor("#80F59E0B"));
+                  LinearLayout.LayoutParams openAppLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  openAppLp.setMargins(0, 0, 10, 0);
+                  openAppBtn.setOnClickListener(v -> {
+                    if (overlayWebView != null && overlayWebView.getUrl() != null) {
+                      openExternalUrl(overlayWebView.getUrl());
+                    }
+                  });
+                  topBar.addView(openAppBtn, openAppLp);
+
                   fitToggleBtn = createBarButton(webFitMode ? "Sığdır: Açık" : "Normal Boyut", Color.parseColor("#0F766E"), Color.parseColor("#6010B981"));
                   fitToggleBtn.setOnClickListener(v -> setWebFitMode(!webFitMode));
                   topBar.addView(fitToggleBtn);
 
-                  TextView refreshBtn = createBarButton("↻", Color.parseColor("#1E293B"), Color.parseColor("#40FFFFFF"));
+                  TextView refreshBtn = createBarButton("↻", Color.parseColor("#111722"), Color.parseColor("#35FFFFFF"));
                   LinearLayout.LayoutParams refLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  refLp.setMargins(12, 0, 0, 0);
+                  refLp.setMargins(10, 0, 0, 0);
                   refreshBtn.setOnClickListener(v -> {
                     if (overlayWebView != null) overlayWebView.reload();
                   });
@@ -980,17 +990,14 @@ jobs:
                   ));
 
                   overlayWebView = new WebView(context);
-                  overlayWebView.setBackgroundColor(Color.parseColor("#090C12"));
+                  overlayWebView.setBackgroundColor(Color.parseColor("#05070B"));
                   configureBrowserSettings(overlayWebView);
 
                   overlayWebView.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                       String target = request.getUrl().toString();
-                      if (target.startsWith("http://") || target.startsWith("https://")) {
-                        return false;
-                      }
-                      return true;
+                      return handleSpecialUrl(context, view, target);
                     }
 
                     @Nullable
@@ -1302,12 +1309,85 @@ jobs:
               return false;
             }
 
+            public static boolean handleSpecialUrl(Context ctx, @Nullable WebView view, String target) {
+              if (target == null || target.isEmpty()) return false;
+              if (target.startsWith("http://") || target.startsWith("https://")) {
+                return false;
+              }
+              try {
+                if (target.startsWith("intent://")) {
+                  Intent intent = Intent.parseUri(target, Intent.URI_INTENT_SCHEME);
+                  if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (intent.resolveActivity(ctx.getPackageManager()) != null) {
+                      ctx.startActivity(intent);
+                      return true;
+                    }
+                    String fallback = intent.getStringExtra("browser_fallback_url");
+                    if (fallback != null && !fallback.isEmpty() && view != null) {
+                      view.loadUrl(fallback);
+                      return true;
+                    }
+                    String pkg = intent.getPackage();
+                    if (pkg != null && !pkg.isEmpty()) {
+                      Intent market = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
+                      market.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      ctx.startActivity(market);
+                      return true;
+                    }
+                  }
+                  return true;
+                }
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(target));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+                return true;
+              } catch (Exception ignored) {
+                return true;
+              }
+            }
+
+            @JavascriptInterface
+            public boolean openNativeMapUrl(String intentUrl, String fallbackWebUrl, String packageName) {
+              try {
+                if (intentUrl != null && !intentUrl.isEmpty()) {
+                  Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(intentUrl));
+                  if (packageName != null && !packageName.isEmpty()) {
+                    intent.setPackage(packageName);
+                  }
+                  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  try {
+                    context.startActivity(intent);
+                    return true;
+                  } catch (Exception ignored) {
+                    // Try without forced package (e.g. Yandex Maps vs Navi or alternative map app)
+                    Intent anyIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(intentUrl));
+                    anyIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                      context.startActivity(anyIntent);
+                      return true;
+                    } catch (Exception ignored2) {}
+                  }
+                }
+                if (fallbackWebUrl != null && !fallbackWebUrl.isEmpty()) {
+                  Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackWebUrl));
+                  webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  context.startActivity(webIntent);
+                  return true;
+                }
+              } catch (Exception ignored) {}
+              return false;
+            }
+
             @JavascriptInterface
             public void openExternalUrl(String url) {
               try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(intent);
+                handleSpecialUrl(context, null, url);
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                  Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  context.startActivity(intent);
+                }
               } catch (Exception ignored) {}
             }
 
@@ -1612,6 +1692,25 @@ jobs:
             @Override
             public void onBackPressed() {
               if (nativeBridge != null && nativeBridge.handleOverlayBack()) {
+                return;
+              }
+              final WebView wv = this.bridge != null ? this.bridge.getWebView() : null;
+              if (wv != null) {
+                wv.evaluateJavascript(
+                  "(function(){try{return window.__endcarExitTvFullscreen ? window.__endcarExitTvFullscreen() : false;}catch(e){return false;}})()",
+                  res -> {
+                    if ("true".equals(res)) {
+                      return;
+                    }
+                    runOnUiThread(() -> {
+                      if (wv.canGoBack()) {
+                        wv.goBack();
+                      } else {
+                        MainActivity.super.onBackPressed();
+                      }
+                    });
+                  }
+                );
                 return;
               }
               super.onBackPressed();
@@ -2011,10 +2110,7 @@ jobs:
                   @Override
                   public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     String target = request.getUrl().toString();
-                    if (target.startsWith("http://") || target.startsWith("https://")) {
-                      return false;
-                    }
-                    return true;
+                    return EndcarNativeBridge.handleSpecialUrl(getContext(), view, target);
                   }
 
                   @Nullable

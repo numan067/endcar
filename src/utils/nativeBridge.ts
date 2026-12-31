@@ -10,6 +10,7 @@ export interface EndcarAndroidBridge {
   getInstalledApps?: () => string;
   launchApp?: (packageName: string) => boolean;
   openExternalUrl?: (url: string) => void;
+  openNativeMapUrl?: (intentUrl: string, fallbackWebUrl: string, packageName: string) => boolean;
   openFullWebPage?: (url: string, adBlock: boolean) => void;
   closeFullWebPage?: () => void;
   setWebFitMode?: (fit: boolean) => void;
@@ -70,6 +71,7 @@ declare global {
     __endcarOnOpenInAppUrl?: (url: string, title?: string) => void;
     __endcarOnWarpStateChanged?: (stateJson: string) => void;
     __endcarOnUpdateState?: (stateJson: string) => void;
+    __endcarExitTvFullscreen?: () => boolean;
   }
 }
 
@@ -665,33 +667,58 @@ export function openMapNavigation(
   mode: 'walking' | 'driving' = 'walking'
 ): void {
   if (provider === 'yandex') {
-    const yandexUrl = `https://yandex.com.tr/harita/?rtext=~${lat},${lng}&rtt=${mode === 'walking' ? 'pd' : 'auto'}`;
-    if (window.EndcarBridge?.openFullWebPage) {
-      window.EndcarBridge.openFullWebPage(yandexUrl, true);
+    const yandexWebUrl = `https://yandex.com.tr/harita/?rtext=~${lat},${lng}&rtt=${mode === 'walking' ? 'pd' : 'auto'}`;
+    const yandexIntentUrl = `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lng}`;
+    if (window.EndcarBridge?.openNativeMapUrl) {
+      window.EndcarBridge.openNativeMapUrl(yandexIntentUrl, yandexWebUrl, 'ru.yandex.yandexnavi');
       return;
     }
-    launchPhonePackageOrUrl('ru.yandex.yandexnavi', yandexUrl, true, 'Yandex Haritalar');
+    if (window.EndcarBridge?.openExternalUrl) {
+      window.EndcarBridge.openExternalUrl(yandexWebUrl);
+      return;
+    }
+    launchPhonePackageOrUrl('ru.yandex.yandexnavi', yandexWebUrl, false, 'Yandex Haritalar');
     return;
   }
 
-  const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
-  if (window.EndcarBridge?.openFullWebPage) {
-    window.EndcarBridge.openFullWebPage(googleUrl, true);
+  const googleWebUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+  const googleNavUri = `google.navigation:q=${lat},${lng}&mode=${mode === 'walking' ? 'w' : 'd'}`;
+  if (window.EndcarBridge?.openNativeMapUrl) {
+    window.EndcarBridge.openNativeMapUrl(googleNavUri, googleWebUrl, 'com.google.android.apps.maps');
     return;
   }
-  launchPhonePackageOrUrl('com.google.android.apps.maps', googleUrl, true, 'Google Haritalar');
+  if (window.EndcarBridge?.openExternalUrl) {
+    window.EndcarBridge.openExternalUrl(googleNavUri);
+    return;
+  }
+  launchPhonePackageOrUrl('com.google.android.apps.maps', googleWebUrl, false, 'Google Haritalar');
 }
 
 export function openMapHomeOrSearch(provider: MapProvider, query?: string): void {
   if (provider === 'yandex') {
-    const url = query
+    const webUrl = query
       ? `https://yandex.com.tr/harita/?text=${encodeURIComponent(query)}`
       : 'https://yandex.com.tr/harita/';
-    launchPhonePackageOrUrl('ru.yandex.yandexnavi', url, true, 'Yandex Haritalar');
+    const intentUrl = query
+      ? `yandexmaps://maps.yandex.com/?text=${encodeURIComponent(query)}`
+      : 'yandexmaps://maps.yandex.com/';
+    if (window.EndcarBridge?.openNativeMapUrl) {
+      window.EndcarBridge.openNativeMapUrl(intentUrl, webUrl, 'ru.yandex.yandexmaps');
+      return;
+    }
+    launchPhonePackageOrUrl('ru.yandex.yandexnavi', webUrl, false, 'Yandex Haritalar');
     return;
   }
-  const url = query
+
+  const webUrl = query
     ? `https://www.google.com/maps/search/${encodeURIComponent(query)}/`
     : 'https://www.google.com/maps';
-  launchPhonePackageOrUrl('com.google.android.apps.maps', url, true, 'Google Haritalar');
+  const geoUri = query
+    ? `geo:0,0?q=${encodeURIComponent(query)}`
+    : webUrl;
+  if (window.EndcarBridge?.openNativeMapUrl) {
+    window.EndcarBridge.openNativeMapUrl(geoUri, webUrl, 'com.google.android.apps.maps');
+    return;
+  }
+  launchPhonePackageOrUrl('com.google.android.apps.maps', webUrl, false, 'Google Haritalar');
 }

@@ -1322,6 +1322,7 @@ export default function App() {
                   screenMode: settings.screenMode === 'split' ? 'full' : 'split',
                 })
               }
+              onReturnCockpit={() => navigateTo('cockpit')}
             />
           )}
 

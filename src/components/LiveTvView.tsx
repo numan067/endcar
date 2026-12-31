@@ -6,6 +6,7 @@ import {
   Download,
   Expand,
   Heart,
+  Home,
   ListVideo,
   Maximize2,
   Minimize2,
@@ -34,6 +35,7 @@ interface LiveTvViewProps {
   onAddChannels: (newChannels: TvChannel[]) => void;
   onRemoveCustomChannel: (id: string) => void;
   onToggleScreenMode: () => void;
+  onReturnCockpit?: () => void;
 }
 
 const CATEGORIES: Array<'Tümü' | 'Favoriler' | TvChannel['category']> = [
@@ -107,6 +109,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   onAddChannels,
   onRemoveCustomChannel,
   onToggleScreenMode,
+  onReturnCockpit,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -134,6 +137,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const revealControlsTemporarily = () => {
     setControlsVisible(true);
     if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
+    if (status === 'error' || status === 'loading') return;
     hideBarTimerRef.current = window.setTimeout(() => {
       setControlsVisible(false);
     }, 3200);
@@ -143,9 +147,22 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     if (!isImmersiveFullscreen) {
       setControlsVisible(true);
       if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
+      delete window.__endcarExitTvFullscreen;
       return;
     }
-    revealControlsTemporarily();
+    window.__endcarExitTvFullscreen = () => {
+      setIsImmersiveFullscreen(false);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      return true;
+    };
+    if (status === 'error' || status === 'loading') {
+      setControlsVisible(true);
+      if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
+    } else {
+      revealControlsTemporarily();
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsImmersiveFullscreen(false);
     };
@@ -153,8 +170,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     return () => {
       window.removeEventListener('keydown', onKey);
       if (hideBarTimerRef.current) window.clearTimeout(hideBarTimerRef.current);
+      delete window.__endcarExitTvFullscreen;
     };
-  }, [isImmersiveFullscreen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isImmersiveFullscreen, status]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -162,6 +181,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
     let hls: Hls | null = null;
     let cancelled = false;
+    let triedNativeFallback = false;
     setStatus('loading');
     setErrorMessage(null);
 
@@ -183,11 +203,53 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             .catch(() => {
               if (!cancelled) {
                 setStatus('error');
+                setControlsVisible(true);
                 setErrorMessage('Oynatma başlatılamadı. Tekrar dene düğmesine dokunun.');
               }
             });
         });
     };
+
+    const showFinalError = (msg: string) => {
+      if (!cancelled) {
+        setStatus('error');
+        setControlsVisible(true);
+        setErrorMessage(msg);
+      }
+    };
+
+    // Android WebView native <video src="...m3u8"> bypasses browser CORS restrictions
+    const tryNativeHlsPlayback = (fallbackErrorMsg: string) => {
+      if (cancelled || triedNativeFallback) {
+        showFinalError(fallbackErrorMsg);
+        return;
+      }
+      triedNativeFallback = true;
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+      const onNativeError = () => {
+        video.removeEventListener('error', onNativeError);
+        video.removeEventListener('loadedmetadata', onNativeReady);
+        video.removeEventListener('canplay', onNativeReady);
+        showFinalError(fallbackErrorMsg);
+      };
+      const onNativeReady = () => {
+        video.removeEventListener('error', onNativeError);
+        video.removeEventListener('loadedmetadata', onNativeReady);
+        video.removeEventListener('canplay', onNativeReady);
+        handleCanPlay();
+      };
+      video.addEventListener('error', onNativeError, { once: true });
+      video.addEventListener('loadedmetadata', onNativeReady, { once: true });
+      video.addEventListener('canplay', onNativeReady, { once: true });
+      video.src = activeChannel.streamUrl;
+      video.load();
+    };
+
+    const fallbackMsg =
+      'Bu kanalın doğrudan akışı şu an erişilemiyor veya bölge/CORS kısıtlaması uyguluyor. "Resmi Canlı Yayını Aç" ile web oynatıcıda açabilir ya da başka bir kanal seçebilirsiniz.';
 
     if (Hls.isSupported()) {
       hls = new Hls({
@@ -201,30 +263,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal && !cancelled) {
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            setStatus('error');
-            setErrorMessage(
-              'Yayın akışı şu an erişilemiyor veya tarayıcı CORS kısıtlaması uyguluyor. Başka bir kanal seçebilir ya da kendi .m3u8 bağlantınızı ekleyebilirsiniz.'
-            );
+            tryNativeHlsPlayback(fallbackMsg);
           } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
             hls?.recoverMediaError();
           } else {
-            setStatus('error');
-            setErrorMessage('Bu yayın formatı tarayıcıda açılamadı.');
+            tryNativeHlsPlayback(
+              'Bu yayın formatı doğrudan oynatılamadı. "Resmi Canlı Yayını Aç" ile web oynatıcıda açabilirsiniz.'
+            );
           }
         }
       });
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = activeChannel.streamUrl;
-      video.addEventListener('loadedmetadata', handleCanPlay);
-      video.addEventListener('error', () => {
-        if (!cancelled) {
-          setStatus('error');
-          setErrorMessage('Canlı yayın akışı yüklenemedi.');
-        }
-      });
     } else {
-      setStatus('error');
-      setErrorMessage('Bu tarayıcı HLS canlı yayın akışlarını desteklemiyor.');
+      tryNativeHlsPlayback(fallbackMsg);
     }
 
     return () => {
@@ -442,11 +492,25 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     type="button"
                     onClick={exitFullScreen}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-3 text-xs font-bold text-white hover:bg-sky-500 whitespace-nowrap"
                   >
                     <ListVideo className="h-4 w-4" />
                     <span>Kanallar</span>
                   </button>
+                  {onReturnCockpit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exitFullScreen();
+                        onReturnCockpit();
+                      }}
+                      aria-label="Kokpite dön"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/12 px-3 text-xs font-bold text-white backdrop-blur-md hover:bg-white/22 whitespace-nowrap"
+                    >
+                      <Home className="h-4 w-4" />
+                      <span>Kokpit</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -461,13 +525,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             )}
 
             {status === 'error' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#06090F]/95 p-6 text-center">
-                <Tv className="h-10 w-10 text-slate-500" />
-                <p className="mt-3 max-w-md text-sm font-medium text-slate-200">{activeChannel.name}</p>
-                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#06090F]/95 p-6 text-center">
+                <Tv className="h-10 w-10 text-slate-400" />
+                <p className="font-display mt-3 max-w-md text-base font-bold text-white">{activeChannel.name}</p>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-300/85">
                   {errorMessage}
                 </p>
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setReloadNonce((n) => n + 1)}
@@ -478,30 +542,56 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      exitFullScreen();
-                      setShowAddModal(true);
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
-                  >
-                    <Plus className="h-4 w-4" />
-                    IPTV / M3U Ekle
-                  </button>
-                  <button
-                    type="button"
                     onClick={() =>
                       launchPhonePackageOrUrl(
                         undefined,
-                        `https://www.google.com/search?q=${encodeURIComponent(activeChannel.name + ' canlı izle')}`,
+                        activeChannel.fallbackWebUrl ||
+                          `https://www.google.com/search?q=${encodeURIComponent(activeChannel.name + ' canlı izle')}`,
                         true,
                         activeChannel.name
                       )
                     }
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400"
                   >
                     <Tv className="h-4 w-4" />
-                    Web Oynatıcıda Aç
+                    {activeChannel.fallbackWebUrl ? 'Resmi Canlı Yayını Aç' : 'Web Oynatıcıda Aç'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exitFullScreen();
+                      setShowAddModal(true);
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/12"
+                  >
+                    <Plus className="h-4 w-4" />
+                    IPTV / M3U Ekle
+                  </button>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  {isImmersiveFullscreen && (
+                    <button
+                      type="button"
+                      onClick={exitFullScreen}
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/14 px-4 text-xs font-bold text-sky-200 transition-colors hover:bg-sky-500/24"
+                    >
+                      <ListVideo className="h-4 w-4" />
+                      <span>Kanallara Dön</span>
+                    </button>
+                  )}
+                  {onReturnCockpit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exitFullScreen();
+                        onReturnCockpit();
+                      }}
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-4 text-xs font-bold text-white transition-colors hover:bg-white/16"
+                    >
+                      <Home className="h-4 w-4" />
+                      <span>Kokpite Dön</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

@@ -24,6 +24,7 @@ export interface TvChannel {
   streamType: 'hls' | 'youtube-live';
   shortCode: string;
   description: string;
+  fallbackWebUrl?: string;
   isCustom?: boolean;
 }
 
