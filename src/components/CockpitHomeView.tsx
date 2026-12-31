@@ -111,6 +111,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
 }) => {
   const [now, setNow] = useState(() => new Date());
   const [carConnected, setCarConnected] = useState(false);
+  const [heroSweepSpeed, setHeroSweepSpeed] = useState<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -119,6 +120,42 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
     }, 1000);
     setCarConnected(isAndroidAutoCarConnected());
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let raf = 0;
+    const startDelay = window.setTimeout(() => {
+      const start = performance.now();
+      const upDur = 520;
+      const downDur = 540;
+      const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+      const frame = (ts: number) => {
+        const el = ts - start;
+        if (el < upDur) {
+          setHeroSweepSpeed(Math.round(ease(el / upDur) * 220));
+          raf = window.requestAnimationFrame(frame);
+        } else if (el < upDur + downDur) {
+          const p = (el - upDur) / downDur;
+          setHeroSweepSpeed(Math.round(220 * (1 - ease(p))));
+          raf = window.requestAnimationFrame(frame);
+        } else {
+          setHeroSweepSpeed(null);
+        }
+      };
+      raf = window.requestAnimationFrame(frame);
+    }, 260);
+
+    return () => {
+      window.clearTimeout(startDelay);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
   }, []);
 
   const timeString = now.toLocaleTimeString('tr-TR', {
@@ -152,7 +189,7 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
   };
 
   // Mini circular arc calculation for the hero speed widget (0..220 km/h)
-  const displaySpeed = gpsActive ? speedKmh : 0;
+  const displaySpeed = heroSweepSpeed !== null ? heroSweepSpeed : gpsActive ? speedKmh : 0;
   const speedRatio = Math.min(1, Math.max(0, displaySpeed / 220));
   const arcRadius = 24;
   const arcCirc = 2 * Math.PI * arcRadius;
@@ -335,12 +372,12 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
               title="Karşılama anonsunu dinle"
               className="group flex min-w-0 items-center gap-3 text-left"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black/40 backdrop-blur-md transition-all group-hover:border-sky-400/50">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl transition-transform group-hover:scale-105">
                 <img
                   src={ENDCAR_LOGO_SRC}
                   alt="ENDCAR"
                   referrerPolicy="no-referrer"
-                  className="h-7 w-7 object-contain drop-shadow-[0_2px_10px_rgba(56,189,248,0.55)]"
+                  className="h-12 w-12 object-contain drop-shadow-[0_4px_14px_rgba(56,189,248,0.35)]"
                 />
               </div>
               <div className="min-w-0">
@@ -487,8 +524,9 @@ export const CockpitHomeView: React.FC<CockpitHomeViewProps> = ({
                     strokeWidth="4"
                     strokeLinecap="round"
                     strokeDasharray={`${arcFill} ${arcCirc}`}
+                    strokeOpacity={displaySpeed > 0 ? 1 : 0}
                     transform="rotate(140 30 30)"
-                    style={{ transition: 'stroke-dasharray 240ms ease-out' }}
+                    style={{ transition: heroSweepSpeed !== null ? 'none' : 'stroke-dasharray 240ms ease-out, stroke-opacity 240ms ease-out' }}
                   />
                 </svg>
                 <Gauge className="absolute h-4 w-4 text-sky-300 transition-transform group-hover:scale-110" />

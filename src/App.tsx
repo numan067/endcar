@@ -40,6 +40,7 @@ import { RadioView } from './components/RadioView';
 import { ScreenMirrorView } from './components/ScreenMirrorView';
 import { SettingsCategory, SettingsView } from './components/SettingsView';
 import { SpeedometerMapView } from './components/SpeedometerMapView';
+import { StartupSplash } from './components/StartupSplash';
 import { WebBrowserView } from './components/WebBrowserView';
 import { WebShortcutModal } from './components/WebShortcutModal';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
@@ -160,6 +161,22 @@ export default function App() {
   const [welcomeBanner, setWelcomeBanner] = useState<string | null>(null);
   const [availableUpdate, setAvailableUpdate] = useState<EndcarReleaseCheckResult | null>(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('endcar_splash_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleSplashFinish = useCallback(() => {
+    try {
+      sessionStorage.setItem('endcar_splash_seen', '1');
+    } catch {
+      // ignore
+    }
+    setShowSplash(false);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -326,13 +343,13 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (profile.hasCompletedWelcome && profile.voiceAutoGreet && isAndroidApkBridgeAvailable()) {
+    if (!showSplash && profile.hasCompletedWelcome && profile.voiceAutoGreet && isAndroidApkBridgeAvailable()) {
       const timer = window.setTimeout(() => {
         void speakTurkish(buildWelcomeGreeting(profile.driverName));
-      }, 700);
+      }, 450);
       return () => window.clearTimeout(timer);
     }
-  }, [profile.driverName, profile.hasCompletedWelcome, profile.voiceAutoGreet]);
+  }, [profile.driverName, profile.hasCompletedWelcome, profile.voiceAutoGreet, showSplash]);
 
   // Auto-sync full Turkish TV channel list once per session
   useEffect(() => {
@@ -1002,8 +1019,11 @@ export default function App() {
 
   return (
     <div className="endcar-canvas min-h-screen w-full max-w-full overflow-x-hidden text-slate-900 transition-colors dark:text-slate-100">
+      {/* Animated Ignition Startup Splash */}
+      {showSplash && <StartupSplash onFinish={handleSplashFinish} />}
+
       {/* First-Launch Welcome Overlay */}
-      {!profile.hasCompletedWelcome && (
+      {!showSplash && !profile.hasCompletedWelcome && (
         <WelcomeOverlay
           initialName={profile.driverName}
           initialVoiceAlwaysOn={profile.voiceAlwaysOn}
@@ -1042,12 +1062,12 @@ export default function App() {
             onClick={() => navigateTo('cockpit')}
             title="ENDCAR Kokpit"
             aria-label="ENDCAR Ana Kokpit"
-            className="mb-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100/80 transition-all hover:border-sky-400/50 dark:border-white/10 dark:bg-white/[0.04]"
+            className="mb-2 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl transition-transform hover:scale-105 active:scale-95"
           >
             <img
               src="/endcar-logo-transparent.png"
               alt="ENDCAR"
-              className="h-7 w-7 object-contain drop-shadow-[0_2px_10px_rgba(56,189,248,0.45)]"
+              className="h-11 w-11 object-contain drop-shadow-[0_2px_10px_rgba(56,189,248,0.35)]"
             />
           </button>
 

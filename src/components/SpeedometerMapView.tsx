@@ -44,6 +44,10 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
 
   const [followVehicle, setFollowVehicle] = useState(true);
   const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false);
+  const [isSweeping, setIsSweeping] = useState(false);
+  const [animatedSpeed, setAnimatedSpeed] = useState(0);
+  const sweepRafRef = useRef<number | null>(null);
+  const latestSpeedRef = useRef(0);
 
   const {
     speedKmh,
@@ -56,6 +60,69 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
     gpsStatusText,
     resetTrip,
   } = telemetry;
+
+  latestSpeedRef.current = speedKmh;
+
+  const runGaugeSweep = () => {
+    if (sweepRafRef.current) {
+      window.cancelAnimationFrame(sweepRafRef.current);
+      sweepRafRef.current = null;
+    }
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setIsSweeping(false);
+      setAnimatedSpeed(latestSpeedRef.current);
+      return;
+    }
+
+    setIsSweeping(true);
+    const start = performance.now();
+    const upDur = 620;
+    const holdDur = 110;
+    const downDur = 640;
+    const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    const step = (now: number) => {
+      const elapsed = now - start;
+      const target = Math.min(MAX_DIAL_SPEED, Math.max(0, latestSpeedRef.current));
+      if (elapsed < upDur) {
+        setAnimatedSpeed(Math.round(easeInOut(elapsed / upDur) * MAX_DIAL_SPEED));
+        sweepRafRef.current = window.requestAnimationFrame(step);
+      } else if (elapsed < upDur + holdDur) {
+        setAnimatedSpeed(MAX_DIAL_SPEED);
+        sweepRafRef.current = window.requestAnimationFrame(step);
+      } else if (elapsed < upDur + holdDur + downDur) {
+        const p = (elapsed - (upDur + holdDur)) / downDur;
+        const val = MAX_DIAL_SPEED - easeInOut(p) * (MAX_DIAL_SPEED - target);
+        setAnimatedSpeed(Math.round(val));
+        sweepRafRef.current = window.requestAnimationFrame(step);
+      } else {
+        setAnimatedSpeed(target);
+        setIsSweeping(false);
+        sweepRafRef.current = null;
+      }
+    };
+    sweepRafRef.current = window.requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    runGaugeSweep();
+    return () => {
+      if (sweepRafRef.current) {
+        window.cancelAnimationFrame(sweepRafRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!isSweeping) {
+      setAnimatedSpeed(speedKmh);
+    }
+  }, [speedKmh, isSweeping]);
 
   useEffect(() => {
     const onFs = () => setIsBrowserFullscreen(Boolean(document.fullscreenElement));
@@ -162,7 +229,8 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
   };
 
   // Radial gauge calculations (240-degree sweep from -210deg to +30deg)
-  const clampedSpeed = Math.min(MAX_DIAL_SPEED, Math.max(0, speedKmh));
+  const displaySpeed = Math.min(MAX_DIAL_SPEED, Math.max(0, animatedSpeed));
+  const clampedSpeed = displaySpeed;
   const ratio = clampedSpeed / MAX_DIAL_SPEED;
   const startAngle = -210;
   const sweepAngle = 240;
@@ -171,7 +239,8 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
   const circumference = 2 * Math.PI * radius;
   const arcLength = (sweepAngle / 360) * circumference;
   const activeArcLength = arcLength * ratio;
-  const isHighSpeed = speedKmh >= 120;
+  const isHighSpeed = displaySpeed >= 120;
+  const isMidSpeed = displaySpeed >= 80 && displaySpeed < 120;
   const tripKm = (tripMeters / 1000).toFixed(1);
 
   const tickValues = [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240];
@@ -193,11 +262,16 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
         </button>
 
         <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs text-slate-300">
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              gpsActive ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
-            }`}
-          />
+          <span className="relative flex h-2 w-2 shrink-0 items-center justify-center">
+            {gpsActive && (
+              <span className="endcar-gps-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+            )}
+            <span
+              className={`relative h-2 w-2 rounded-full ${
+                gpsActive ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+              }`}
+            />
+          </span>
           <span className="truncate font-semibold">{gpsStatusText}</span>
           {accuracyMeters !== null && (
             <span className="hidden text-slate-500 sm:inline">· ±{Math.round(accuracyMeters)}m GPS</span>
@@ -232,132 +306,196 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
 
       {/* Main Split Dashboard: Precision Speedometer Cluster + Live Map Side-by-Side */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
-        {/* Left: Luxury Obsidian Speedometer Cluster */}
+        {/* Left: Luxury Obsidian Animated Speedometer Cluster */}
         <div className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-[radial-gradient(ellipse_at_50%_35%,#101929_0%,#070A11_70%,#04060A_100%)] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] md:col-span-5 md:p-5">
-          <div className="relative flex w-full max-w-[300px] flex-1 items-center justify-center">
-            <svg viewBox="0 0 240 225" className="h-full max-h-[280px] w-full overflow-visible">
-              <defs>
-                <linearGradient id="endcarSpeedArc" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#0EA5E9" />
-                  <stop offset="55%" stopColor="#38BDF8" />
-                  <stop offset="100%" stopColor={isHighSpeed ? '#EF4444' : '#F59E0B'} />
-                </linearGradient>
-                <filter id="endcarNeedleGlow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
+          {/* Speed-reactive breathing ambient halo */}
+          <div
+            aria-hidden="true"
+            className="endcar-dial-breathe pointer-events-none absolute left-1/2 top-[43%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-500"
+            style={{
+              background: isHighSpeed
+                ? 'radial-gradient(circle, rgba(239,68,68,0.22) 0%, rgba(239,68,68,0) 70%)'
+                : isMidSpeed
+                  ? 'radial-gradient(circle, rgba(245,158,11,0.2) 0%, rgba(245,158,11,0) 70%)'
+                  : 'radial-gradient(circle, rgba(56,189,248,0.18) 0%, rgba(56,189,248,0) 70%)',
+            }}
+          />
 
-              {/* Outer Machined Bezel Ring */}
-              <circle
-                cx="120"
-                cy="120"
-                r="107"
-                fill="none"
-                stroke="rgba(255,255,255,0.05)"
-                strokeWidth="1"
-              />
+          <button
+            type="button"
+            onClick={runGaugeSweep}
+            title="Kadran test animasyonunu oynatmak için dokunun"
+            aria-label="Hız göstergesi — test taraması için dokunun"
+            className="group relative flex w-full flex-1 cursor-pointer items-center justify-center focus:outline-none"
+          >
+            <div className="relative w-full max-w-[310px]">
+              <svg viewBox="0 0 240 225" className="block w-full overflow-visible">
+                <defs>
+                  <linearGradient id="endcarSpeedArc" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0EA5E9" />
+                    <stop offset="55%" stopColor="#38BDF8" />
+                    <stop offset="100%" stopColor={isHighSpeed ? '#EF4444' : '#F59E0B'} />
+                  </linearGradient>
+                  <filter id="endcarNeedleGlow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="2.8" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
 
-              {/* Background Track Arc */}
-              <circle
-                cx="120"
-                cy="120"
-                r={radius}
-                fill="none"
-                stroke="rgba(255,255,255,0.08)"
-                strokeWidth="11"
-                strokeLinecap="round"
-                strokeDasharray={`${arcLength} ${circumference}`}
-                transform="rotate(150 120 120)"
-              />
-
-              {/* Active Speed Arc */}
-              <circle
-                cx="120"
-                cy="120"
-                r={radius}
-                fill="none"
-                stroke="url(#endcarSpeedArc)"
-                strokeWidth="11"
-                strokeLinecap="round"
-                strokeDasharray={`${activeArcLength} ${circumference}`}
-                transform="rotate(150 120 120)"
-                style={{ transition: 'stroke-dasharray 180ms ease-out' }}
-              />
-
-              {/* Speed Dial Tick Marks & Labels */}
-              {tickValues.map((val) => {
-                const tickDeg = startAngle + (val / MAX_DIAL_SPEED) * sweepAngle;
-                const rad = (tickDeg * Math.PI) / 180;
-                const x1 = 120 + Math.cos(rad) * 77;
-                const y1 = 120 + Math.sin(rad) * 77;
-                const x2 = 120 + Math.cos(rad) * 85;
-                const y2 = 120 + Math.sin(rad) * 85;
-                const tx = 120 + Math.cos(rad) * 64;
-                const ty = 120 + Math.sin(rad) * 64;
-                const isMajor = val % 40 === 0;
-                return (
-                  <g key={val}>
-                    <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={val >= 160 ? 'rgba(248,113,113,0.75)' : isMajor ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.2)'}
-                      strokeWidth={isMajor ? 2 : 1}
-                    />
-                    {isMajor && (
-                      <text
-                        x={tx}
-                        y={ty + 3}
-                        textAnchor="middle"
-                        fill="rgba(226,232,240,0.72)"
-                        fontSize="9"
-                        fontWeight="600"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        {val}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/* Precision Illuminated Needle */}
-              <g
-                transform={`rotate(${needleAngle + 90} 120 120)`}
-                style={{ transition: 'transform 180ms ease-out' }}
-                filter="url(#endcarNeedleGlow)"
-              >
-                <polygon
-                  points="118.4,120 120,38 121.6,120"
-                  fill={isHighSpeed ? '#EF4444' : '#F59E0B'}
+                {/* Outer Slowly Orbiting Telemetry Ring */}
+                <circle
+                  cx="120"
+                  cy="120"
+                  r="112"
+                  fill="none"
+                  stroke="rgba(56,189,248,0.18)"
+                  strokeWidth="1"
+                  strokeDasharray="2 9"
+                  className="endcar-dial-orbit"
                 />
-                <circle cx="120" cy="120" r="7" fill="#0B0F17" stroke={isHighSpeed ? '#EF4444' : '#F59E0B'} strokeWidth="2.5" />
-                <circle cx="120" cy="120" r="2.2" fill="#F8FAFC" />
-              </g>
-            </svg>
 
-            {/* Giant Center Digital Readout */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-10">
-              <span
-                className={`font-display tabular-nums text-[56px] font-bold leading-none tracking-[-0.04em] sm:text-[66px] ${
-                  isHighSpeed ? 'text-red-400' : 'text-white'
-                }`}
-              >
-                {speedKmh}
-              </span>
-              <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
-                km/s
-              </span>
+                {/* Outer Machined Bezel Ring */}
+                <circle
+                  cx="120"
+                  cy="120"
+                  r="106"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.06)"
+                  strokeWidth="1"
+                />
+
+                {/* Background Track Arc */}
+                <circle
+                  cx="120"
+                  cy="120"
+                  r={radius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="11"
+                  strokeLinecap="round"
+                  strokeDasharray={`${arcLength} ${circumference}`}
+                  transform="rotate(150 120 120)"
+                />
+
+                {/* Active Speed Arc */}
+                <circle
+                  cx="120"
+                  cy="120"
+                  r={radius}
+                  fill="none"
+                  stroke="url(#endcarSpeedArc)"
+                  strokeWidth="11"
+                  strokeLinecap="round"
+                  strokeDasharray={`${activeArcLength} ${circumference}`}
+                  strokeOpacity={clampedSpeed > 0 ? 1 : 0}
+                  transform="rotate(150 120 120)"
+                  filter="url(#endcarNeedleGlow)"
+                  style={{ transition: isSweeping ? 'none' : 'stroke-dasharray 180ms ease-out, stroke-opacity 180ms ease-out' }}
+                />
+
+                {/* Speed Dial Tick Marks & Dynamically Illuminated Labels */}
+                {tickValues.map((val) => {
+                  const tickDeg = startAngle + (val / MAX_DIAL_SPEED) * sweepAngle;
+                  const rad = (tickDeg * Math.PI) / 180;
+                  const x1 = 120 + Math.cos(rad) * 77;
+                  const y1 = 120 + Math.sin(rad) * 77;
+                  const x2 = 120 + Math.cos(rad) * 85;
+                  const y2 = 120 + Math.sin(rad) * 85;
+                  const tx = 120 + Math.cos(rad) * 64;
+                  const ty = 120 + Math.sin(rad) * 64;
+                  const isMajor = val % 40 === 0;
+                  const isLit = val <= displaySpeed && displaySpeed > 0;
+                  return (
+                    <g key={val}>
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={
+                          isLit
+                            ? val >= 160
+                              ? '#F87171'
+                              : val >= 100
+                                ? '#F59E0B'
+                                : '#38BDF8'
+                            : val >= 160
+                              ? 'rgba(248,113,113,0.45)'
+                              : isMajor
+                                ? 'rgba(255,255,255,0.45)'
+                                : 'rgba(255,255,255,0.18)'
+                        }
+                        strokeWidth={isLit ? (isMajor ? 2.6 : 1.7) : isMajor ? 2 : 1}
+                      />
+                      {isMajor && (
+                        <text
+                          x={tx}
+                          y={ty + 3}
+                          textAnchor="middle"
+                          fill={
+                            isLit
+                              ? val >= 160
+                                ? '#FCA5A5'
+                                : '#FFFFFF'
+                              : 'rgba(226,232,240,0.64)'
+                          }
+                          fontSize="9"
+                          fontWeight={isLit ? '700' : '600'}
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          {val}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Precision Illuminated Needle */}
+                <g
+                  transform={`rotate(${needleAngle + 90} 120 120)`}
+                  style={{ transition: isSweeping ? 'none' : 'transform 180ms ease-out' }}
+                  filter="url(#endcarNeedleGlow)"
+                >
+                  <polygon
+                    points="118.4,120 120,38 121.6,120"
+                    fill={isHighSpeed ? '#EF4444' : '#F59E0B'}
+                  />
+                  <circle
+                    cx="120"
+                    cy="120"
+                    r="5.5"
+                    fill="#0B0F17"
+                    stroke={isHighSpeed ? '#EF4444' : '#F59E0B'}
+                    strokeWidth="2.2"
+                  />
+                  <circle cx="120" cy="120" r="1.8" fill="#F8FAFC" />
+                </g>
+              </svg>
+
+              {/* Giant Center Digital Readout — Anchored cleanly below needle pivot */}
+              <div className="pointer-events-none absolute left-1/2 top-[61%] flex -translate-x-1/2 flex-col items-center">
+                <span
+                  className={`font-display tabular-nums text-[50px] font-bold leading-none tracking-[-0.04em] transition-colors sm:text-[56px] ${
+                    isHighSpeed ? 'text-red-400' : isMidSpeed ? 'text-amber-300' : 'text-white'
+                  }`}
+                >
+                  {displaySpeed}
+                </span>
+                <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
+                  km/s
+                </span>
+                <span className="mt-2 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400 transition-colors group-hover:border-sky-400/35 group-hover:text-sky-300">
+                  {isSweeping ? 'Kadran Testi' : 'Test · Dokun'}
+                </span>
+              </div>
             </div>
-          </div>
+          </button>
 
           {/* Refined Telemetry Readout Strip */}
-          <div className="mt-2 grid w-full grid-cols-3 gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
+          <div className="relative mt-2 grid w-full grid-cols-3 gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate-400">
                 Maksimum
@@ -392,13 +530,13 @@ export const SpeedometerMapView: React.FC<SpeedometerMapViewProps> = ({
         </div>
 
         {/* Right: Full-Height Live Vehicle Map */}
-        <div className="relative min-h-[300px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#070A10] md:col-span-7 md:min-h-0">
+        <div className="isolate relative min-h-[300px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#070A10] md:col-span-7 md:min-h-0">
           <div ref={mapContainerRef} className="h-full min-h-[300px] w-full" />
 
           {/* Floating Speed HUD Badge on Map */}
           <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-baseline gap-1.5 rounded-xl border border-white/15 bg-[#05080F]/82 px-3.5 py-2 backdrop-blur-xl">
             <span className="font-display tabular-nums text-2xl font-bold leading-none text-white">
-              {speedKmh}
+              {displaySpeed}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
               km/s

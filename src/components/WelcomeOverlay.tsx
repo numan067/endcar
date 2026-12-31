@@ -9,9 +9,9 @@ import {
   Volume2,
 } from 'lucide-react';
 import cockpitHeroImg from '../assets/images/cockpit_hero_night_1797374135806.jpg';
+import endEmblemImg from '../assets/images/endcar_end_emblem.png';
 import { requestAllAppPermissions } from '../utils/nativeBridge';
 import { buildWelcomeGreeting } from '../utils/turkish';
-import { ENDCAR_LOGO_SRC } from './PWAInstallButton';
 
 interface WelcomeOverlayProps {
   initialName: string;
@@ -78,16 +78,22 @@ export const WelcomeOverlay: React.FC<WelcomeOverlayProps> = ({
       <div className="relative my-auto w-full max-w-md overflow-hidden rounded-[30px] border border-white/14 bg-[#090D15]/85 p-6 text-slate-100 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl sm:p-8">
         {/* Emblem Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-[26px] border border-sky-400/30 bg-gradient-to-b from-sky-500/18 to-black/40 p-4 shadow-[0_0_50px_-10px_rgba(56,189,248,0.45)]">
-            <div className="endcar-voice-ring pointer-events-none absolute inset-0 rounded-[26px] border border-sky-400/35" />
+          <div className="relative flex w-48 items-center justify-center py-2">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 inset-y-0 rounded-full opacity-60 blur-2xl"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(245,158,11,0.18) 60%, transparent 100%)',
+              }}
+            />
             <img
-              src={ENDCAR_LOGO_SRC}
+              src={endEmblemImg}
               alt="ENDCAR"
-              referrerPolicy="no-referrer"
-              className="relative h-16 w-16 object-contain drop-shadow-[0_4px_18px_rgba(56,189,248,0.6)]"
+              className="relative w-full object-contain drop-shadow-[0_6px_22px_rgba(56,189,248,0.45)]"
             />
           </div>
-          <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.26em] text-sky-300">
+          <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.26em] text-sky-300">
             ENDCAR Araç Multimedya Sistemi
           </p>
           <h1 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">

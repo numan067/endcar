@@ -132,7 +132,7 @@ jobs:
       - name: Apply ENDCAR logo to all Android launcher & splash icons
         run: |
           command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
-          LOGO="public/assets/aistudio/1797375044048_6e6c06a7.jpg"
+          LOGO="public/endcar-badge.jpg"
           RES="android/app/src/main/res"
 
           declare -A SIZES=(
@@ -154,20 +154,20 @@ jobs:
           for dir in "${!SIZES[@]}"; do
             sz=${SIZES[$dir]}
             fg=${FG_SIZES[$dir]}
-            inner=$(( fg * 72 / 100 ))
+            inner=$(( fg * 78 / 100 ))
             mkdir -p "$RES/$dir"
             convert "$LOGO" -resize "${sz}x${sz}!" "$RES/$dir/ic_launcher.png"
             convert "$LOGO" -resize "${sz}x${sz}!" "$RES/$dir/ic_launcher_round.png"
-            convert "$LOGO" -resize "${inner}x${inner}!" -background "#FFFFFF" -gravity center -extent "${fg}x${fg}" "$RES/$dir/ic_launcher_foreground.png"
+            convert "$LOGO" -resize "${inner}x${inner}!" -background "#05070B" -gravity center -extent "${fg}x${fg}" "$RES/$dir/ic_launcher_foreground.png"
           done
 
           if [ -f "$RES/values/ic_launcher_background.xml" ]; then
-            sed -i 's/#[0-9A-Fa-f]\{6\}/#FFFFFF/g' "$RES/values/ic_launcher_background.xml"
+            sed -i 's/#[0-9A-Fa-f]\{6\}/#05070B/g' "$RES/values/ic_launcher_background.xml"
           fi
 
           mkdir -p "$RES/drawable"
           convert "$LOGO" -resize "192x192!" "$RES/drawable/ic_endcar_main.png"
-          convert "$LOGO" -resize "168x168!" -background "#090C12" -gravity center -extent "192x192" -bordercolor "#2563EB" -border 6 "$RES/drawable/ic_endcar_fullscreen.png"
+          convert "$LOGO" -resize "168x168!" -background "#05070B" -gravity center -extent "192x192" -bordercolor "#38BDF8" -border 6 "$RES/drawable/ic_endcar_fullscreen.png"
 
       - name: Configure Android Auto Descriptor, Manifest, Native Bridges, Voice, AdBlocker & Dual CarAppServices
         run: |
